@@ -1,0 +1,1765 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>What MX's API could do for Ritual Finance</title>
+<meta name="description" content="A product and design review of MX's Platform API (v20260929): what it makes possible, what we'd build ourselves, and what gets in the way.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* One reading page: verdict first, then how MX fits, the API, twelve wireframed ideas, build-or-buy, risks, comparison, recommendation. */
+:root{
+  color-scheme:light;
+  --bg:#f5f6f8; --surface:#ffffff; --fg:#14181f; --muted:#5b6472; --line:#dde1e8; --line-2:#c6ccd6;
+  --accent:#1f4fd1; --accent-soft:#e6ecfb;
+  --good:#17794a; --good-soft:#e2f3ea; --warn:#8f5b00; --warn-soft:#fbf0d9; --risk:#a3352a; --risk-soft:#f8e4e1;
+  --wf-screen:#ffffff; --wf-ink:#2b2f36; --wf-mid:#646b76; --wf-soft:#c4c9d1; --wf-fill:#eceef1; --wf-line:#dcdfe4; --wf-frame:#c3c9d2;
+  --shadow:0 1px 1px rgba(20,24,31,.04),0 14px 34px -16px rgba(20,24,31,.22);
+  --display:"Schibsted Grotesk",ui-sans-serif,system-ui,sans-serif;
+  --body:"Inter",ui-sans-serif,system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0f1218; --surface:#171b23; --fg:#e8ebf1; --muted:#9ea7b5; --line:#2a303b; --line-2:#3b4250;
+  --accent:#86a5ff; --accent-soft:#1d2741;
+  --good:#5fd197; --good-soft:#143224; --warn:#f0bb5a; --warn-soft:#3a2c10; --risk:#ff8f80; --risk-soft:#3d1a16;
+  --wf-screen:#1b1f27; --wf-ink:#e6e9ee; --wf-mid:#a2a9b4; --wf-soft:#525a66; --wf-fill:#262b34; --wf-line:#323844; --wf-frame:#3b424f;
+  --shadow:0 1px 1px rgba(0,0,0,.3),0 18px 40px -18px rgba(0,0,0,.7);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark;
+  --bg:#0f1218; --surface:#171b23; --fg:#e8ebf1; --muted:#9ea7b5; --line:#2a303b; --line-2:#3b4250;
+  --accent:#86a5ff; --accent-soft:#1d2741;
+  --good:#5fd197; --good-soft:#143224; --warn:#f0bb5a; --warn-soft:#3a2c10; --risk:#ff8f80; --risk-soft:#3d1a16;
+  --wf-screen:#1b1f27; --wf-ink:#e6e9ee; --wf-mid:#a2a9b4; --wf-soft:#525a66; --wf-fill:#262b34; --wf-line:#323844; --wf-frame:#3b424f;
+  --shadow:0 1px 1px rgba(0,0,0,.3),0 18px 40px -18px rgba(0,0,0,.7);
+}}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-padding-top:76px;-webkit-text-size-adjust:100%;scrollbar-color:var(--line-2) transparent}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.6 var(--body);caret-color:var(--accent)}
+::selection{background:var(--accent);color:var(--surface)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{text-decoration-thickness:2px}
+h1,h2,h3,h4{font-family:var(--display);margin:0;text-wrap:balance;line-height:1.15;letter-spacing:-.01em}
+h1{font-size:clamp(36px,5.6vw,58px);font-weight:800;letter-spacing:-.028em;line-height:1.02;max-width:17ch}
+h2{font-size:clamp(26px,3.2vw,34px);font-weight:800;letter-spacing:-.02em}
+h3{font-size:20px;font-weight:700}
+p{margin:0}
+ul,ol{margin:0}
+button{font:inherit;color:inherit}
+code{font-family:var(--mono);font-size:.84em;background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:.06em .36em;white-space:nowrap}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:12px;top:-60px;background:var(--fg);color:var(--bg);padding:8px 12px;border-radius:8px;z-index:60;text-decoration:none}
+.skip:focus{top:12px}
+.ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* Top bar */
+.bar{position:sticky;top:0;z-index:30;background:var(--bg);border-bottom:1px solid transparent;transition:border-color .25s}
+.bar.scrolled{border-bottom-color:var(--line)}
+.bar-in{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left))}
+.brand{font-family:var(--display);font-weight:800;font-size:15px;color:var(--fg);text-decoration:none;white-space:nowrap;letter-spacing:-.01em}
+.toc{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0;padding:2px;-webkit-mask-image:linear-gradient(90deg,#000 90%,transparent);mask-image:linear-gradient(90deg,#000 90%,transparent)}
+.toc::-webkit-scrollbar{display:none}
+.toc[data-l]{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px,#000 90%,transparent);mask-image:linear-gradient(90deg,transparent,#000 28px,#000 90%,transparent)}
+.toc a{font-size:13.5px;font-weight:500;color:var(--muted);text-decoration:none;padding:6px 11px;border-radius:999px;white-space:nowrap;transition:color .2s,background-color .2s}
+.toc a:hover{color:var(--fg);background:var(--surface)}
+.toc a[aria-current="true"]{color:var(--fg);background:var(--surface);box-shadow:0 0 0 1px var(--line)}
+.icon-btn{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--fg);width:36px;height:36px;border-radius:10px;display:grid;place-items:center;cursor:pointer;flex:none}
+.icon-btn:hover{border-color:var(--line-2)}
+
+/* Page */
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-right)) 96px max(20px,env(safe-area-inset-left))}
+.mast{padding:64px 0 8px;display:grid;gap:22px}
+.lede{font-size:clamp(18px,2.1vw,22px);line-height:1.5;color:var(--muted);max-width:58ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;font-size:14px;color:var(--muted)}
+.status{display:inline-flex;align-items:center;gap:7px;font-weight:600;color:var(--warn);background:var(--warn-soft);padding:3px 11px 3px 9px;border-radius:999px}
+.status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+section{padding-top:104px;display:grid;gap:24px}
+.intro{max-width:66ch;font-size:17px}
+.intro + .intro{margin-top:-8px}
+
+/* Short answer */
+.verdict{font-weight:500;font-size:clamp(22px,2.6vw,29px);line-height:1.38;letter-spacing:-.012em;max-width:34ch;margin-top:-6px}
+.verdict strong{font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;border-top:1px solid var(--line)}
+.facts>div{padding:22px 0 24px;border-bottom:1px solid var(--line)}
+.facts>div:nth-child(odd){padding-right:36px;border-right:1px solid var(--line)}
+.facts>div:nth-child(even){padding-left:36px}
+.facts dt{font-family:var(--display);font-weight:700;font-size:18px;margin-bottom:6px}
+.facts dd{margin:0;color:var(--muted);max-width:52ch}
+.first{display:grid;gap:12px;padding:22px 24px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.first h3{font-size:17px}
+.first ol{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;counter-reset:f}
+.first li{counter-increment:f}
+.first a{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--fg);font-weight:500;font-size:14.5px;border:1px solid var(--line);border-radius:999px;padding:6px 14px 6px 8px;background:var(--bg);transition:border-color .2s}
+.first a::before{content:counter(f);font-family:var(--mono);font-size:12px;font-weight:600;width:20px;height:20px;display:grid;place-items:center;border-radius:50%;background:var(--fg);color:var(--bg)}
+.first a:hover{border-color:var(--line-2)}
+
+/* How MX fits */
+.flow{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px;display:grid;gap:22px}
+.flow-head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.flow-cap{font-weight:600}
+.toggle{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:3px;gap:2px}
+.toggle button{appearance:none;border:0;background:transparent;font-weight:600;font-size:13.5px;color:var(--muted);padding:7px 13px;border-radius:8px;cursor:pointer;transition:color .2s,background-color .2s}
+.toggle button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(20,24,31,.1),0 0 0 1px var(--line)}
+.nodes{list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:30px}
+.node{position:relative;border:1px solid var(--line);border-radius:12px;padding:14px 14px 16px;background:var(--bg);display:grid;gap:6px;align-content:start}
+.node h3{font-size:16px}
+.node p{font-size:13.5px;line-height:1.5;color:var(--muted)}
+.node.prov{border-color:var(--fg)}
+.node:not(:first-child)::before{content:"";position:absolute;left:-25px;top:28px;width:18px;height:1.5px;background:var(--line-2)}
+.node:not(:first-child)::after{content:"";position:absolute;left:-12px;top:24.5px;width:7px;height:7px;border-top:1.5px solid var(--line-2);border-right:1.5px solid var(--line-2);transform:rotate(45deg)}
+.flag{justify-self:start;margin-top:4px;font-size:12px;font-weight:600;color:var(--warn);background:var(--warn-soft);padding:2px 9px;border-radius:999px}
+.nodes.enter .node{animation:rise .6s var(--ease) both;animation-delay:calc(var(--i) * 70ms)}
+@keyframes rise{from{opacity:0;transform:translateY(10px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+.flow-note{font-size:14px;color:var(--muted);max-width:76ch}
+details.terms{border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+details.terms summary{cursor:pointer;list-style:none;padding:14px 18px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:12px}
+details.terms summary::-webkit-details-marker{display:none}
+details.terms summary .ico{transition:transform .3s var(--ease)}
+details.terms[open] summary .ico{transform:rotate(180deg)}
+.terms dl{margin:0;padding:4px 18px 18px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px 24px}
+.terms dt{font-weight:600}
+.terms dd{margin:0;color:var(--muted)}
+
+/* Filters and the API list */
+.filters{display:flex;flex-wrap:wrap;gap:8px}
+.fchip{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-weight:500;font-size:13.5px;padding:6px 13px;border-radius:999px;cursor:pointer;transition:background-color .2s,color .2s,border-color .2s}
+.fchip:hover{border-color:var(--line-2)}
+.fchip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.fchip .c{font-family:var(--mono);font-size:12px;margin-left:7px;opacity:.75}
+.caps{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.cap{display:grid;grid-template-columns:210px minmax(0,1fr) 56px 168px;gap:18px;align-items:baseline;padding:13px 20px;border-top:1px solid var(--line)}
+.cap:first-child{border-top:0}
+.cap-name{font-weight:600}
+.cap-desc{color:var(--muted);font-size:14.5px}
+.cap-n{font-family:var(--mono);font-size:13px;color:var(--muted);text-align:right}
+.rel{justify-self:start;font-size:12.5px;font-weight:600;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.rel-core{color:var(--accent);background:var(--accent-soft)}
+.rel-useful{color:var(--fg);background:var(--bg);box-shadow:inset 0 0 0 1px var(--line-2)}
+.rel-depends{color:var(--warn);background:var(--warn-soft)}
+.rel-not{color:var(--muted);background:var(--bg)}
+.caps-foot{font-size:14px;color:var(--muted);max-width:76ch}
+
+/* Verdict system: shape + colour + words, used across the page */
+.vchip{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:3px 11px 3px 9px;border-radius:999px;white-space:nowrap}
+.vchip::before{content:"";width:8px;height:8px;background:currentColor;flex:none}
+.v-build{color:var(--good);background:var(--good-soft)}
+.v-build::before{border-radius:50%}
+.v-plaid{color:var(--accent);background:var(--accent-soft)}
+.v-plaid::before{border-radius:1.5px}
+.v-mx{color:var(--warn);background:var(--warn-soft)}
+.v-mx::before{transform:rotate(45deg) scale(.82);border-radius:1px}
+.speed{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);white-space:nowrap}
+.speed .m{display:inline-flex;gap:2px}
+.speed .m b{width:11px;height:6px;border-radius:2px;background:var(--line-2)}
+.speed .m b.on{background:var(--fg)}
+.plan-tag{font-size:13px;color:var(--muted)}
+.plan-tag strong{color:var(--fg);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;font-size:14px;color:var(--muted)}
+.legend span.d{display:inline-flex;align-items:center;gap:8px}
+
+/* Use-case index */
+.tbl-wrap{border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th{text-align:left;font-weight:600;font-size:13px;color:var(--muted);padding:11px 16px;background:var(--bg);border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:12px 16px;border-top:1px solid var(--line);vertical-align:middle}
+tr:first-child td{border-top:0}
+td a{font-weight:600;color:var(--fg);text-decoration:none}
+td a:hover{color:var(--accent);text-decoration:underline}
+tr[hidden]{display:none}
+
+/* Use cases */
+.ucs{display:grid}
+.uc{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:64px;align-items:start;padding:52px 0;border-top:1px solid var(--line)}
+.uc-text{display:grid;gap:18px;max-width:62ch}
+.uc h3{font-size:clamp(22px,2.4vw,27px);font-weight:800;letter-spacing:-.018em}
+.uc .what{font-size:17.5px;line-height:1.55}
+.uc dl{display:grid;gap:14px;margin:0}
+.uc dt{font-weight:600;font-size:14.5px}
+.uc dd{margin:3px 0 0;color:var(--muted);font-size:15.5px}
+.uc-tags{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding-top:4px}
+.uc figure{margin:0;display:grid;gap:12px;justify-items:center}
+.uc figcaption{font-size:13.5px;color:var(--muted);text-align:center;max-width:300px}
+
+/* Phone wireframes (neutral, low fidelity) */
+.phone{width:min(330px,100%);aspect-ratio:33/66;background:var(--surface);border:1.5px solid var(--wf-frame);border-radius:46px;padding:9px;box-shadow:var(--shadow)}
+.screen{position:relative;height:100%;border-radius:37px;background:var(--wf-screen);border:1px solid var(--wf-line);overflow:hidden;display:flex;flex-direction:column;color:var(--wf-ink);font:400 13px/1.4 var(--body)}
+.sbar{display:flex;justify-content:space-between;align-items:center;padding:13px 24px 4px;font-weight:600;font-size:12.5px;flex:none}
+.sb-r{display:inline-flex;gap:2px;align-items:flex-end}
+.sb-r i{display:block;width:3px;background:var(--wf-ink);border-radius:1px}
+.sb-r i:nth-child(1){height:5px}.sb-r i:nth-child(2){height:7px}.sb-r i:nth-child(3){height:9px}
+.sb-r i:nth-child(4){width:18px;height:9px;margin-left:5px;background:transparent;border:1.5px solid var(--wf-ink);border-radius:3px}
+.sbody{flex:1;overflow-y:auto;padding:8px 16px 20px;display:flex;flex-direction:column;gap:11px;scrollbar-width:thin;scrollbar-color:var(--wf-soft) transparent;overscroll-behavior:contain}
+.wf-title{font-weight:700;font-size:19px;letter-spacing:-.015em;line-height:1.2}
+.wf-sub{font-size:12.5px;color:var(--wf-mid)}
+.wf-big{font-weight:700;font-size:28px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+.wf-card{border:1px solid var(--wf-line);border-radius:14px;padding:12px;display:grid;gap:8px;background:var(--wf-screen)}
+.wf-seg{display:flex;background:var(--wf-fill);border-radius:10px;padding:3px;gap:2px;flex:none}
+.wf-seg button{appearance:none;flex:1;border:0;background:transparent;font-weight:600;font-size:12px;color:var(--wf-mid);padding:6px 6px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.wf-seg button[aria-pressed="true"]{background:var(--wf-screen);color:var(--wf-ink);box-shadow:0 0 0 1px var(--wf-line),0 1px 2px rgba(0,0,0,.06)}
+.wf-seg.sm button{font-size:11px;padding:4px 7px}
+.wf-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--wf-line)}
+.wf-row:first-child{border-top:0}
+button.wf-row{appearance:none;width:100%;background:transparent;border-left:0;border-right:0;border-bottom:0;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.wf-nm{font-weight:600;font-size:12.5px;line-height:1.3;overflow-wrap:anywhere}
+.wf-meta{font-size:12px;color:var(--wf-mid)}
+.wf-amt{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.wf-logo{width:30px;height:30px;border-radius:9px;border:1px solid var(--wf-soft);flex:none;background:linear-gradient(to top right,transparent calc(50% - .6px),var(--wf-soft) 50%,transparent calc(50% + .6px)),linear-gradient(to bottom right,transparent calc(50% - .6px),var(--wf-soft) 50%,transparent calc(50% + .6px))}
+.wf-logo.plain{background:var(--wf-fill);border-style:dashed}
+.wf-pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;border:1px solid var(--wf-soft);color:var(--wf-mid);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.wf-pill.ink{background:var(--wf-ink);color:var(--wf-screen);border-color:var(--wf-ink)}
+.wf-na{display:none;font-size:11px;color:var(--wf-mid);border:1px dashed var(--wf-soft);border-radius:6px;padding:2px 6px;white-space:nowrap}
+.wf-btn{appearance:none;border:1.5px solid var(--wf-ink);background:transparent;color:var(--wf-ink);font-weight:600;font-size:12px;padding:8px 12px;border-radius:11px;cursor:pointer;text-align:center}
+.wf-btn.primary{background:var(--wf-ink);color:var(--wf-screen)}
+.wf-btn.ghost{border-color:var(--wf-soft)}
+.wf-btn:disabled{opacity:.45;cursor:default}
+.wf-step{appearance:none;width:26px;height:26px;border-radius:8px;border:1px solid var(--wf-soft);background:var(--wf-screen);color:var(--wf-ink);display:grid;place-items:center;cursor:pointer;padding:0}
+.wf-step .ico{width:14px;height:14px}
+.wf-switch{appearance:none;flex:none;width:36px;height:21px;border-radius:999px;border:0;background:var(--wf-soft);position:relative;cursor:pointer;transition:background-color .25s var(--ease)}
+.wf-switch::after{content:"";position:absolute;top:2.5px;left:2.5px;width:16px;height:16px;border-radius:50%;background:var(--wf-screen);box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .3s var(--ease)}
+.wf-switch[aria-checked="true"]{background:var(--wf-ink)}
+.wf-switch[aria-checked="true"]::after{transform:translateX(15px)}
+.wf-line{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.wf-prog{height:6px;border-radius:3px;background:var(--wf-fill);overflow:hidden}
+.wf-prog span{display:block;height:100%;background:var(--wf-ink);border-radius:3px;transition:width .45s var(--ease)}
+.wf-range{width:100%;accent-color:var(--wf-ink)}
+.wf-hint{font-size:12px;color:var(--wf-mid);line-height:1.45}
+.wf-toast{font-size:12px;border:1px solid var(--wf-line);background:var(--wf-fill);border-radius:10px;padding:8px 10px;display:flex;gap:8px;align-items:flex-start}
+.wf-toast .ico{width:15px;height:15px;margin-top:1px}
+.wf-chart{display:block;width:100%;height:auto;overflow:visible}
+.wf-chart .bar{fill:var(--wf-soft)}
+.wf-chart .bar.hi{fill:var(--wf-ink)}
+.wf-chart .ax{stroke:var(--wf-line);stroke-width:1}
+.wf-chart .ref{stroke:var(--wf-mid);stroke-width:1.25;stroke-dasharray:3 3}
+.wf-chart .lbl{fill:var(--wf-mid);font:500 10.5px var(--body)}
+.wf-chart .ln{fill:none;stroke:var(--wf-ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.wf-chart .dot{fill:var(--wf-ink);stroke:var(--wf-screen);stroke-width:2}
+.wf-chart .hit{fill:transparent;cursor:default}
+.wf-sheet-scrim{position:absolute;inset:0;background:rgba(20,24,31,.28);opacity:0;pointer-events:none;transition:opacity .3s var(--ease);z-index:4}
+.wf-sheet{position:absolute;left:0;right:0;bottom:0;z-index:5;background:var(--wf-screen);border-top:1px solid var(--wf-line);border-radius:22px 22px 0 0;padding:10px 16px 26px;display:grid;gap:10px;transform:translateY(104%);transition:transform .42s var(--ease);box-shadow:0 -14px 30px -18px rgba(0,0,0,.35);max-height:82%;overflow-y:auto}
+.wf-sheet::before{content:"";justify-self:center;width:36px;height:4px;border-radius:2px;background:var(--wf-soft)}
+.screen[data-sheet="open"] .wf-sheet{transform:none}
+.screen[data-sheet="open"] .wf-sheet-scrim{opacity:1;pointer-events:auto}
+.wf-x{appearance:none;border:0;background:var(--wf-fill);color:var(--wf-ink);width:26px;height:26px;border-radius:50%;display:grid;place-items:center;cursor:pointer;padding:0}
+.wf-x .ico{width:14px;height:14px}
+.wf-radio{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--wf-line);cursor:pointer;font-weight:500;font-size:12.5px}
+.wf-radio:first-child{border-top:0}
+.wf-radio input{accent-color:var(--wf-ink);margin:0;width:16px;height:16px}
+
+/* Mock-specific */
+[data-voice="ours"] [data-v="mx"],[data-voice="mx"] [data-v="ours"]{display:none}
+.ins-head{appearance:none;border:0;background:transparent;padding:0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;text-align:left;cursor:pointer;width:100%}
+.ins-t{font-weight:700;font-size:13px}
+.ins-head .ico{width:16px;height:16px;color:var(--wf-mid);transition:transform .3s var(--ease)}
+.ins-head[aria-expanded="true"] .ico{transform:rotate(180deg)}
+.ins-b{font-size:12.5px;color:var(--wf-ink)}
+.ins-more{display:grid;gap:0;border-top:1px dashed var(--wf-line);padding-top:4px}
+.ins-more .wf-row{padding:7px 0}
+.wf-cta{justify-self:start;font-size:12px;font-weight:600;border:1.5px solid var(--wf-ink);border-radius:9px;padding:4px 9px}
+[data-src="mx"] [data-gone] .val{display:none}
+[data-src="mx"] [data-gone] .wf-na{display:inline-flex}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.fields div{display:grid;gap:1px}
+.fields .k{font-size:11px;color:var(--wf-mid)}
+.fields .val{font-weight:600;font-variant-numeric:tabular-nums}
+.mx-note{display:none}
+[data-src="mx"] .mx-note{display:flex}
+[data-clean="raw"] [data-v="clean"],[data-clean="clean"] [data-v="raw"]{display:none}
+.raw-txt{font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.01em}
+.notif{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 11px;border-radius:14px;background:var(--wf-fill)}
+.notif .wf-logo{width:24px;height:24px;border-radius:7px}
+.lock-time{text-align:center;font-weight:700;font-size:40px;letter-spacing:-.03em;line-height:1;padding:6px 0 2px;font-variant-numeric:tabular-nums}
+.steps{display:flex;gap:4px}
+.steps i{flex:1;height:3px;border-radius:2px;background:var(--wf-fill)}
+.steps i.on{background:var(--wf-ink)}
+.step-panel{display:grid;gap:11px}
+.step-panel[hidden]{display:none}
+.field{border:1px solid var(--wf-soft);border-radius:10px;padding:9px 11px;font-size:12px;color:var(--wf-mid);display:flex;align-items:center;gap:8px}
+.code-boxes{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.code-boxes i{height:38px;border:1px solid var(--wf-soft);border-radius:9px;display:grid;place-items:center;font-style:normal;font-weight:600;font-size:15px}
+.indeterminate{height:6px;border-radius:3px;background:var(--wf-fill);overflow:hidden;position:relative}
+.indeterminate::after{content:"";position:absolute;top:0;bottom:0;width:40%;border-radius:3px;background:var(--wf-ink);animation:slide 1.4s var(--ease) infinite}
+@keyframes slide{from{left:-40%}to{left:100%}}
+.card-tile{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
+.card-chip{width:40px;height:27px;border-radius:5px;border:1px solid var(--wf-soft);background:var(--wf-fill);position:relative}
+.card-chip::after{content:"";position:absolute;left:5px;bottom:5px;width:14px;height:3px;border-radius:2px;background:var(--wf-soft)}
+
+/* Build or buy */
+.tiers{display:grid;border-top:1px solid var(--line)}
+.tier{display:grid;grid-template-columns:300px minmax(0,1fr);gap:28px;padding:26px 0;border-bottom:1px solid var(--line)}
+.tier h3{display:flex;align-items:center;gap:10px;font-size:20px}
+.tier .why{margin-top:6px;color:var(--muted);font-size:15px}
+.items{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;align-content:flex-start}
+.items li{font-size:14px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 11px}
+.tier .note{grid-column:2;color:var(--muted);font-size:15px;max-width:64ch;margin-top:-12px}
+.mark{width:12px;height:12px;flex:none;background:currentColor}
+.mark.c{border-radius:50%}.mark.s{border-radius:2px}.mark.d{transform:rotate(45deg) scale(.82);border-radius:1px}
+.t-provider{color:var(--accent)}.t-bought{color:var(--warn)}.t-build{color:var(--good)}
+.tier h3 .lbl{color:var(--fg)}
+
+/* Risks */
+.risks{list-style:none;padding:0;display:grid;border-top:1px solid var(--line)}
+.risk{display:grid;grid-template-columns:140px minmax(0,1fr);gap:22px;padding:20px 0;border-bottom:1px solid var(--line)}
+.sev{justify-self:start;align-self:start;font-size:12.5px;font-weight:600;padding:3px 11px;border-radius:999px;white-space:nowrap;margin-top:2px}
+.sev-block{color:var(--risk);background:var(--risk-soft)}
+.sev-sig{color:var(--warn);background:var(--warn-soft)}
+.sev-man{color:var(--muted);background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.risk h3{font-size:18px}
+.risk p{color:var(--muted);margin-top:5px;max-width:72ch}
+
+/* Compare */
+.cmp td:first-child{font-weight:600;width:28%}
+.cmp td.win{background:color-mix(in srgb,var(--good-soft) 70%,transparent)}
+.cmp .edge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--good);margin-left:8px;white-space:nowrap}
+.cmp .edge .ico{width:14px;height:14px}
+
+/* Recommendation */
+.recs{list-style:none;padding:0;display:grid;gap:0;counter-reset:r;border-top:1px solid var(--line)}
+.recs li{counter-increment:r;display:grid;grid-template-columns:56px minmax(0,1fr);gap:8px;padding:20px 0;border-bottom:1px solid var(--line)}
+.recs li::before{content:counter(r);font-family:var(--display);font-weight:800;font-size:28px;line-height:1;color:var(--fg)}
+.recs strong{font-family:var(--display);font-size:19px;display:block;margin-bottom:4px;letter-spacing:-.01em}
+.recs p{color:var(--muted);max-width:70ch}
+.qs{padding-left:22px;display:grid;gap:8px;max-width:76ch}
+.qs li::marker{font-family:var(--mono);font-size:13px;color:var(--muted)}
+
+/* Worth knowing + insights explorer */
+.know{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;margin:0;border-top:1px solid var(--line)}
+.know>div{padding:20px 0;border-bottom:1px solid var(--line)}
+.know dt{font-family:var(--display);font-weight:700;font-size:18px}
+.know dd{margin:5px 0 0;color:var(--muted)}
+.ix{border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:20px;display:grid;gap:16px}
+.ix-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.ix-top h3{font-size:19px}
+.ix-count{font-family:var(--mono);font-size:13px;color:var(--muted)}
+.ix-controls{display:grid;gap:12px}
+.search{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:11px;padding:0 12px;background:var(--bg);max-width:420px}
+.search input{border:0;background:transparent;font:inherit;font-size:15px;color:var(--fg);padding:9px 0;flex:1;min-width:0;outline:0}
+.search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.ix-list{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:0 28px}
+.ix-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.ix-name{font-weight:500;font-size:14.5px}
+.ix-g{font-size:12.5px;color:var(--muted)}
+.ix-flags{display:inline-flex;gap:6px;color:var(--muted);grid-row:span 2;align-self:center}
+.ix-flags .ico{width:16px;height:16px}
+.pick{font-size:11.5px;font-weight:600;color:var(--good);background:var(--good-soft);padding:1px 8px;border-radius:999px;margin-left:6px;white-space:nowrap}
+.ix-key{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--muted)}
+.ix-key span{display:inline-flex;align-items:center;gap:6px}
+.ix-key .ico{width:15px;height:15px}
+.ix-empty{color:var(--muted);font-size:14.5px;padding:10px 0}
+
+/* Method */
+.method{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;border-top:1px solid var(--line)}
+.method>div{padding:20px 0;border-bottom:1px solid var(--line)}
+.method h3{font-size:17px;margin-bottom:6px}
+.method p{color:var(--muted)}
+.sources{columns:2 300px;column-gap:40px;padding-left:18px;font-size:14.5px}
+.sources li{margin-bottom:6px;break-inside:avoid}
+footer.foot{max-width:1180px;margin:0 auto;padding:28px 20px 48px;border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;display:flex;flex-wrap:wrap;gap:8px 24px}
+
+/* Tooltip */
+.tip{position:fixed;z-index:70;pointer-events:none;background:var(--fg);color:var(--bg);font-size:12px;font-weight:600;line-height:1.3;padding:6px 9px;border-radius:7px;transform:translate(-50%,calc(-100% - 10px));white-space:nowrap;box-shadow:0 6px 18px -8px rgba(0,0,0,.4)}
+
+@media (max-width:1020px){
+  .uc{grid-template-columns:1fr;gap:30px;padding:44px 0}
+  .uc figure{justify-self:center}
+  .cap{grid-template-columns:minmax(0,1fr) auto auto;gap:6px 14px}
+  .cap-desc{grid-column:1/-1;order:5}
+}
+@media (max-width:860px){
+  .nodes{grid-auto-flow:row;gap:26px}
+  .node:not(:first-child)::before{left:28px;top:-21px;width:1.5px;height:16px}
+  .node:not(:first-child)::after{left:24.5px;top:-11px;transform:rotate(135deg)}
+  .tier{grid-template-columns:1fr;gap:14px}
+  .tier .note{grid-column:1;margin-top:0}
+  .know,.method{grid-template-columns:1fr}
+}
+@media (max-width:720px){
+  section{padding-top:80px}
+  .mast{padding-top:40px}
+  .facts{grid-template-columns:1fr}
+  .facts>div{padding:18px 0!important;border-right:0!important}
+  .terms dl{grid-template-columns:1fr;gap:2px}
+  .terms dd{margin-bottom:10px}
+  .risk{grid-template-columns:1fr;gap:8px}
+  .brand{display:none}
+  .cmp td:first-child{width:auto}
+  /* Tables restack as labelled rows on phones */
+  #uc-table thead,.cmp thead{display:none}
+  #uc-table tr,.cmp tr{display:grid;grid-template-columns:1fr;gap:8px;padding:14px 16px;border-top:1px solid var(--line)}
+  #uc-table tr:first-child,.cmp tr:first-child{border-top:0}
+  #uc-table tr[hidden]{display:none}
+  #uc-table td,.cmp td{border:0;padding:0}
+  #uc-table td:nth-child(2),#uc-table td:nth-child(3){display:inline-flex}
+  #uc-table td:nth-child(4)::before{content:"In today's plans: ";color:var(--muted)}
+  #uc-table td:nth-child(3) .speed span:last-child::before{content:"Speed-up from MX: "}
+  #uc-table td:nth-child(4){font-size:13.5px}
+  .cmp td.win{background:none}
+  .cmp td:nth-child(2)::before{content:"Plaid, today: ";color:var(--muted)}
+  .cmp td:nth-child(3)::before{content:"MX v20260929: ";color:var(--muted)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+@media print{
+  .bar,.icon-btn,.skip{display:none}
+  .phone{break-inside:avoid;box-shadow:none}
+  section{padding-top:40px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-rows" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+  <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M6 3l12.5 7.5-5.5 1.8-2.2 5.7z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="bar" id="bar">
+  <div class="bar-in">
+    <a class="brand" href="#top">MX API review</a>
+    <nav class="toc" aria-label="On this page" id="toc">
+      <a href="#answer">Short answer</a>
+      <a href="#fit">How MX fits</a>
+      <a href="#api">The API</a>
+      <a href="#build">What we could build</a>
+      <a href="#buy">Build or buy</a>
+      <a href="#risks">What gets in the way</a>
+      <a href="#compare">Side by side</a>
+      <a href="#next">Recommendation</a>
+      <a href="#worth">Worth knowing</a>
+      <a href="#method">Method</a>
+    </nav>
+    <button class="icon-btn" type="button" id="theme" aria-label="Switch to dark theme"><svg class="ico"><use href="#i-moon"/></svg></button>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <header class="mast" id="top">
+    <h1>What MX's API could do for Ritual Finance</h1>
+    <p class="lede">We read all of MX's Platform API, the current version from September 2026, to answer two questions: what could we build with it, and do we need it to build those things? Short version: MX can do a lot, and nearly all of it we can build ourselves on the bank data we already get from Plaid.</p>
+    <div class="meta">
+      <span class="status">For discussion: nothing is decided</span>
+      <span>4 December 2026</span>
+      <span>Based on MX Platform API <code>v20260929</code></span>
+    </div>
+  </header>
+
+  <section id="answer" aria-labelledby="h-answer">
+    <h2 id="h-answer">The short answer</h2>
+    <p class="verdict"><strong>Don't switch to MX.</strong> Build the features ourselves on the data Plaid already gives us, and borrow MX's best ideas.</p>
+    <dl class="facts">
+      <div><dt>What MX is great at</dt><dd>A ready-made personal-finance layer on top of bank data: 83 kinds of insight, budgets that set themselves up, monthly spending plans, goals, alerts, and people's own edits saved and reapplied.</dd></div>
+      <div><dt>Why we don't need it</dt><dd>Most of that layer is storage and simple maths over transactions we already keep. The only data MX has that our setup can't give us is card rewards (points and miles) and card product facts.</dd></div>
+      <div><dt>What gets in the way</dt><dd>MX's features only run on banks connected through MX, so using them means switching providers. Its newest version also dropped the card due dates and minimum payments our Home screen is built on.</dd></div>
+      <div><dt>When we'd look again</dt><dd>If we want rewards data, if Plaid connections fail for real users, or if a bigger app needs a second provider to fall back on.</dd></div>
+    </dl>
+    <div class="first">
+      <h3>Worth building first, on Plaid data</h3>
+      <ol>
+        <li><a href="#uc-cover">Will my cash cover what's due?</a></li>
+        <li><a href="#uc-bills">Bills, subscriptions and paychecks</a></li>
+        <li><a href="#uc-fix">Fix a category once</a></li>
+        <li><a href="#uc-recap">A monthly recap of what changed</a></li>
+        <li><a href="#uc-clean">Cleaner transaction rows</a></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="fit" aria-labelledby="h-fit">
+    <h2 id="h-fit">How MX would fit</h2>
+    <p class="intro">MX does two jobs. Like Plaid, it connects to people's banks and passes us their accounts and transactions. On top of that, it runs its own personal-finance engines: insights, budgets, plans, goals and alerts. Those engines only work on banks connected through MX.</p>
+    <div class="flow" id="flow">
+      <div class="flow-head">
+        <p class="flow-cap" id="flow-cap" aria-live="polite">How bank data reaches our app today.</p>
+        <div class="toggle" role="group" aria-label="Which setup to show">
+          <button type="button" data-flow-btn="plaid" aria-pressed="true">Today, with Plaid</button>
+          <button type="button" data-flow-btn="mx" aria-pressed="false">If we used MX</button>
+        </div>
+      </div>
+      <ol class="nodes" data-set="plaid">
+        <li class="node" style="--i:0"><h3>Banks and cards</h3><p>Where people's money lives.</p></li>
+        <li class="node prov" style="--i:1"><h3>Plaid</h3><p>Connects to banks. Sends accounts, transactions, card bills and recurring charges.</p></li>
+        <li class="node" style="--i:2"><h3>Our server</h3><p>Copies everything into our own database every 5 minutes.</p></li>
+        <li class="node" style="--i:3"><h3>Our app</h3><p>Every feature, designed and built by us.</p></li>
+      </ol>
+      <ol class="nodes" data-set="mx" hidden>
+        <li class="node" style="--i:0"><h3>Banks and cards</h3><p>Every bank linked again, this time through MX.</p><span class="flag">Re-link every bank</span></li>
+        <li class="node prov" style="--i:1"><h3>MX</h3><p>Connects to banks. Sends accounts and transactions.</p><span class="flag">Loses card due dates</span></li>
+        <li class="node prov" style="--i:2"><h3>MX's engines</h3><p>Insights, budgets, plans, goals and alerts, for MX-connected banks only.</p><span class="flag">MX writes the words</span></li>
+        <li class="node" style="--i:3"><h3>Our server</h3><p>Needs a fixed IP address. Data refreshes about once a day.</p><span class="flag">Less fresh data</span></li>
+        <li class="node" style="--i:4"><h3>Our app</h3><p>Screens still designed and built by us, now including bank sign-in.</p><span class="flag">We build sign-in</span></li>
+      </ol>
+      <p class="flow-note">Since September 2026, MX has no way to load data from another provider into its engines, so we can't keep Plaid and add MX on top. The one exception is a tool that cleans up and categorizes transactions from any source without storing them.</p>
+    </div>
+    <details class="terms">
+      <summary>Terms used on this page <svg class="ico"><use href="#i-down"/></svg></summary>
+      <dl>
+        <dt>Aggregator</dt><dd>A company that connects to people's banks and passes their accounts and transactions to apps like ours. Plaid and MX are both aggregators.</dd>
+        <dt>Connection</dt><dd>One person's link to one bank. MX calls it a "member" and Plaid calls it an "Item".</dd>
+        <dt>Endpoint</dt><dd>One thing our server can ask the API to do, like "list this person's transactions".</dd>
+        <dt>Webhook</dt><dd>A message the provider sends our server when something happens, like "new transactions arrived".</dd>
+        <dt>OAuth</dt><dd>Signing in on the bank's own page instead of typing a bank password into our app.</dd>
+        <dt>v20260929</dt><dd>MX's current API version, released 29 September 2026. MX has shipped two versions that break older integrations since mid-2025.</dd>
+      </dl>
+    </details>
+  </section>
+
+  <section id="api" aria-labelledby="h-api">
+    <h2 id="h-api">What's in the API</h2>
+    <p class="intro">MX's current version has 186 endpoints. Here they are by group, with how much each matters to an app like ours.</p>
+    <div class="filters" role="group" aria-label="Filter API groups" id="cap-filters"></div>
+    <ul class="caps" id="caps" aria-live="polite"></ul>
+    <p class="caps-foot">MX can also send our server 21 kinds of webhook, such as new transactions, a new insight, or a connection that needs the person's attention. Some are only switched on when we ask MX.</p>
+  </section>
+
+  <section id="build" aria-labelledby="h-build">
+    <h2 id="h-build">What we could build</h2>
+    <p class="intro">Twelve ideas, from things that fit today's product to ideas beyond our current plans. Each has a rough wireframe to click through, the MX pieces behind it, and whether we'd need MX to make it. The wireframes are illustrative and the numbers are made up.</p>
+    <div class="legend" aria-label="How to read the labels">
+      <span class="d"><span class="vchip v-build">No, build it</span> we can build it on our own data</span>
+      <span class="d"><span class="vchip v-plaid">No, Plaid has it</span> the data already comes from Plaid</span>
+      <span class="d"><span class="vchip v-mx">Yes, MX only</span> only MX offers it</span>
+    </div>
+    <div class="filters" role="group" aria-label="Filter ideas" id="uc-filters">
+      <button type="button" class="fchip" data-f="all" aria-pressed="true">All<span class="c">12</span></button>
+      <button type="button" class="fchip" data-f="today" aria-pressed="false">Fits today's plans<span class="c">6</span></button>
+      <button type="button" class="fchip" data-f="beyond" aria-pressed="false">Beyond today's plans<span class="c">6</span></button>
+      <button type="button" class="fchip" data-f="mx" aria-pressed="false">Needs MX<span class="c">2</span></button>
+    </div>
+    <div class="tbl-wrap">
+      <table id="uc-table">
+        <thead><tr><th scope="col">Idea</th><th scope="col">Do we need MX?</th><th scope="col">Speed-up from MX</th><th scope="col">In today's plans?</th></tr></thead>
+        <tbody>
+          <tr data-g="today"><td><a href="#uc-recap">A monthly recap of what changed</a></td><td><span class="vchip v-build">No, build it</span></td><td><span class="speed" data-s="2"></span></td><td>Yes</td></tr>
+          <tr data-g="today"><td><a href="#uc-cover">Will my cash cover what's due?</a></td><td><span class="vchip v-build">No, build it</span></td><td><span class="speed" data-s="1"></span></td><td>Partly</td></tr>
+          <tr data-g="today"><td><a href="#uc-cards">Every card's bill at a glance</a></td><td><span class="vchip v-plaid">No, Plaid has it</span></td><td><span class="speed" data-s="0" data-t="None, a step back"></span></td><td>Yes</td></tr>
+          <tr data-g="today"><td><a href="#uc-bills">Bills, subscriptions and paychecks</a></td><td><span class="vchip v-plaid">No, Plaid has it</span></td><td><span class="speed" data-s="1"></span></td><td>Partly</td></tr>
+          <tr data-g="today"><td><a href="#uc-clean">Cleaner transaction rows</a></td><td><span class="vchip v-plaid">No, Plaid has it</span></td><td><span class="speed" data-s="0" data-t="None, we have it"></span></td><td>Partly</td></tr>
+          <tr data-g="today"><td><a href="#uc-fix">Fix a category once</a></td><td><span class="vchip v-build">No, build it</span></td><td><span class="speed" data-s="1"></span></td><td>Not yet</td></tr>
+          <tr data-g="beyond"><td><a href="#uc-alerts">Alerts worth getting</a></td><td><span class="vchip v-build">No, build it</span></td><td><span class="speed" data-s="2"></span></td><td>No</td></tr>
+          <tr data-g="beyond"><td><a href="#uc-plan">Budgets and a monthly plan</a></td><td><span class="vchip v-build">No, build it</span></td><td><span class="speed" data-s="2"></span></td><td>No</td></tr>
+          <tr data-g="beyond"><td><a href="#uc-goals">Goals and payoff plans</a></td><td><span class="vchip v-build">No, build it</span></td><td><span class="speed" data-s="1"></span></td><td>No</td></tr>
+          <tr data-g="beyond"><td><a href="#uc-worth">Net worth and statements</a></td><td><span class="vchip v-plaid">No, Plaid has it</span></td><td><span class="speed" data-s="1"></span></td><td>No</td></tr>
+          <tr data-g="beyond mx"><td><a href="#uc-rewards">Points, miles and card perks</a></td><td><span class="vchip v-mx">Yes, MX only</span></td><td><span class="speed" data-s="3"></span></td><td>No</td></tr>
+          <tr data-g="beyond mx"><td><a href="#uc-connect">Our own bank-connection flow</a></td><td><span class="vchip v-mx">Yes, MX only</span></td><td><span class="speed" data-s="0" data-t="None, more work"></span></td><td>No</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="ucs">
+
+      <!-- 1. Monthly recap -->
+      <article class="uc" id="uc-recap" data-g="today">
+        <div class="uc-text">
+          <h3>A monthly recap of what changed</h3>
+          <p class="what">At the monthly check-in, a short list of what moved: spending against a usual month, bills that changed, new charges and interest paid.</p>
+          <dl>
+            <div><dt>With MX</dt><dd>Insights such as <code>MonthlySpendComparisonV2</code>, <code>BillAmountNotStandard</code>, <code>SubscriptionDetected</code> and <code>MonthlyCreditCardInterestSummary</code>, each linked to the transactions behind it. A webhook tells our server when a new one appears.</dd></div>
+            <div><dt>Without MX</dt><dd>MX publishes the rule behind every insight, so we can build the ones we want on our own transactions. Most are simple comparisons: a bill counts as unusual once there are three from the same merchant in four months.</dd></div>
+            <div><dt>Watch out</dt><dd>MX writes the words, in English only, and often as a verdict. Our review describes what changed without judging it.</dd></div>
+          </dl>
+          <div class="uc-tags"><span class="vchip v-build">No, build it</span><span class="speed" data-s="2"></span><span class="plan-tag">In today's plans: <strong>Yes</strong>, the review's "notice what changed" step</span></div>
+        </div>
+        <figure>
+          <div class="phone" data-mock="recap" aria-label="Wireframe: monthly recap">
+            <div class="screen" data-voice="ours">
+              <div class="sbar" aria-hidden="true"><span>9:41</span><span class="sb-r"><i></i><i></i><i></i><i></i></span></div>
+              <div class="sbody">
+                <div><div class="wf-title">November recap</div><div class="wf-sub">Your monthly check-in</div></div>
+                <div class="wf-seg" role="group" aria-label="Wording">
+                  <button type="button" data-voice-btn="mx" aria-pressed="false">MX-style wording</button>
+                  <button type="button" data-voice-btn="ours" aria-pressed="true">Our wording</button>
+                </div>
+                <div class="wf-card">
+                  <button type="button" class="ins-head" aria-expanded="false"><span class="ins-t"><span data-v="mx">Monthly spending comparison</span><span data-v="ours">November spending</span></span><svg class="ico"><use href="#i-down"/></svg></button>
+                  <p class="ins-b"><span data-v="mx">You spent $310 more than your average in November. Take a look.</span><span data-v="ours">$2,340 spent. A usual month is about $2,030.</span></p>
+                  <svg class="wf-chart" data-chart="recap" role="img" aria-label="Spending by month: August $1,980, September $2,050, October $2,060, November $2,340. Usual month about $2,030."></svg>
+                  <span class="wf-cta" data-v="mx">View transactions</span>
+                  <div class="ins-more" hidden>
+                    <div class="wf-row"><span class="wf-logo"></span><span><span class="wf-nm">Groceries</span><br><span class="wf-meta">Biggest category</span></span><span class="wf-amt">$612</span></div>
+                    <div class="wf-row"><span class="wf-logo"></span><span><span class="wf-nm">Dining</span><br><span class="wf-meta">Up $140 on a usual month</span></span><span class="wf-amt">$448</span></div>
+                    <div class="wf-row"><span class="wf-logo"></span><span><span class="wf-nm">Shopping</span><br><span class="wf-meta">Two larger purchases</span></span><span class="wf-amt">$391</span></div>
+                  </div>
+                </div>
+                <div class="wf-card">
+                  <button type="button" class="ins-head" aria-expanded="false"><span class="ins-t"><span data-v="mx">Bill higher than usual</span><span data-v="ours">Electric bill</span></span><svg class="ico"><use href="#i-down"/></svg></button>
+                  <p class="ins-b"><span data-v="mx">Heads up! Your electric bill jumped 23% above normal.</span><span data-v="ours">$118 this month. The five before it averaged $96.</span></p>
+                  <div class="ins-more" hidden>
+                    <svg class="wf-chart" data-chart="elec" role="img" aria-label="Electric bill by month: June $92, July $98, August $101, September $94, October $96, November $118."></svg>
+                  </div>
+                </div>
+                <div class="wf-card">
+                  <button type="button" class="ins-head" aria-expanded="false"><span class="ins-t"><span data-v="mx">New subscription detected</span><span data-v="ours">New monthly charge</span></span><svg class="ico"><use href="#i-down"/></svg></button>
+                  <p class="ins-b"><span data-v="mx">We spotted a new subscription. Review it now.</span><span data-v="ours">Streaming service, $15.49, first seen Nov 3.</span></p>
+                  <div class="ins-more" hidden>
+                    <div class="wf-row"><span class="wf-logo"></span><span><span class="wf-nm">Streaming service</span><br><span class="wf-meta">Nov 3 · Card ••42</span></span><span class="wf-amt">$15.49</span></div>
+                  </div>
+                </div>
+                <div class="wf-card">
+                  <button type="button" class="ins-head" aria-expanded="false"><span class="ins-t"><span data-v="mx">Interest charges summary</span><span data-v="ours">Card interest</span></span><svg class="ico"><use href="#i-down"/></svg></button>
+                  <p class="ins-b"><span data-v="mx">You paid $42 in interest. Learn how to save.</span><span data-v="ours">$42.17 in interest over the last 90 days.</span></p>
+                  <span class="wf-cta" data-v="mx">Learn how to save</span>
+                  <div class="ins-more" hidden>
+                    <div class="wf-row"><span class="wf-logo plain"></span><span><span class="wf-nm">Interest charge</span><br><span class="wf-meta">Nov 28 · Card ••42</span></span><span class="wf-amt">$18.40</span></div>
+                    <div class="wf-row"><span class="wf-logo plain"></span><span><span class="wf-nm">Interest charge</span><br><span class="wf-meta">Oct 28 · Card ••42</span></span><span class="wf-amt">$13.12</span></div>
+                    <div class="wf-row"><span class="wf-logo plain"></span><span><span class="wf-nm">Interest charge</span><br><span class="wf-meta">Sep 28 · Card ••42</span></span><span class="wf-amt">$10.65</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <figcaption>Try: switch the wording, then tap a card to see what's behind it. MX-style lines are paraphrased.</figcaption>
+        </figure>
+      </article>
+
+      <!-- 2. Cash cover -->
+      <article class="uc" id="uc-cover" data-g="today">
+        <div class="uc-text">
+          <h3>Will my cash cover what's due?</h3>
+          <p class="what">From today to the next paycheck: cash on hand, minus card payments and bills on the way, and what's left.</p>
+          <dl>
+            <div><dt>With MX</dt><dd>Two insights come close: <code>MonthlyObligationsStatus</code> (what's left after this month's planned spending) and <code>TransparentOverdraft</code> (an overdraft predicted within 7 days). MX's prediction model isn't visible to us.</dd></div>
+            <div><dt>Without MX</dt><dd>We already have every input: paychecks from our own detection, card amounts and due dates from Plaid, and recurring bills from Plaid's recurring data.</dd></div>
+            <div><dt>Watch out</dt><dd>MX's current version can't see card due dates, which are the biggest part of this picture for us.</dd></div>
+          </dl>
+          <div class="uc-tags"><span class="vchip v-build">No, build it</span><span class="speed" data-s="1"></span><span class="plan-tag">In today's plans: <strong>Partly</strong>, the closest fit with "understand where I stand"</span></div>
+        </div>
+        <figure>
+          <div class="phone" data-mock="cover" aria-label="Wireframe: cash until payday">
+            <div class="screen">
+              <div class="sbar" aria-hidden="true"><span>9:41</span><span class="sb-r"><i></i><i></i><i></i><i></i></span></div>
+              <div class="sbody">
+                <div><div class="wf-title">Until payday</div><div class="wf-sub">Today, Fri Dec 4, to Fri Dec 18</div></div>
+                <div class="wf-card">
+                  <div class="wf-sub">Left before payday</div>
+                  <div class="wf-big" data-out="left" aria-live="polite">$1,414.51</div>
+                  <div class="wf-sub">Cash today $3,240.00 · Savings $6,500 not counted</div>
+                  <svg class="wf-chart" data-chart="cover" role="img" aria-label="Cash from today until payday, stepping down at each payment."></svg>
+                </div>
+                <div class="wf-card" style="gap:0" data-list="cover"></div>
+              </div>
+            </div>
+          </div>
+          <figcaption>Try: switch each card between paying the full statement and the minimum. Hover the chart's steps.</figcaption>
+        </figure>
+      </article>
+
+      <!-- 3. Card bills -->
+      <article class="uc" id="uc-cards" data-g="today">
+        <div class="uc-text">
+          <h3>Every card's bill at a glance</h3>
+          <p class="what">Statement balance, minimum payment, due date and credit limit for each card, in one place.</p>
+          <dl>
+            <div><dt>With MX</dt><dd>Only the statement balance. MX's current version removed due date, minimum payment, credit limit and APR from accounts. The previous version still has them, for now.</dd></div>
+            <div><dt>Without MX</dt><dd>Plaid gives us all of these today, refreshed about once a day.</dd></div>
+            <div><dt>Watch out</dt><dd>This is Home's Coming up section. MX's current version would take this data away.</dd></div>
+          </dl>
+          <div class="uc-tags"><span class="vchip v-plaid">No, Plaid has it</span><span class="speed" data-s="0" data-t="None, a step back"></span><span class="plan-tag">In today's plans: <strong>Yes</strong>, Coming up and the bill details</span></div>
+        </div>
+        <figure>
+          <div class="phone" data-mock="cards" aria-label="Wireframe: card bills">
+            <div class="screen" data-src="plaid">
+              <div class="sbar" aria-hidden="true"><span>9:41</span><span class="sb-r"><i></i><i></i><i></i><i></i></span></div>
+              <div class="sbody">
+                <div><div class="wf-title">Cards</div><div class="wf-sub">What's due, and when</div></div>
+                <div class="wf-seg" role="group" aria-label="Data source">
+                  <button type="button" data-src-btn="plaid" aria-pressed="true">Plaid, today</button>
+                  <button type="button" data-src-btn="mx" aria-pressed="false">MX v20260929</button>
+                </div>
+                <div class="wf-card">
+                  <div class="card-tile"><span class="card-chip"></span><span><span class="wf-nm">Card ••42</span><br><span class="wf-meta">Balance $1,402.55</span></span><span class="wf-pill" data-gone><span class="val">Due Dec 9</span><span class="wf-na">No due date</span></span></div>
+                  <div class="fields">
+                    <div><span class="k">Statement balance</span><span class="val">$1,184.20</span></div>
+                    <div data-gone><span class="k">Minimum payment</span><span class="val">$35.00</span><span class="wf-na">Not in this version</span></div>
+                    <div data-gone><span class="k">Credit limit</span><span class="val">$8,000</span><span class="wf-na">Not in this version</span></div>
+                    <div data-gone><span class="k">Purchase APR</span><span class="val">24.99%</span><span class="wf-na">Not in this version</span></div>
+                  </div>
+                </div>
+                <div class="wf-card">
+                  <div class="card-tile"><span class="card-chip"></span><span><span class="wf-nm">Card ••07</span><br><span class="wf-meta">Balance $530.10</span></span><span class="wf-pill" data-gone><span class="val">Due Dec 12</span><span class="wf-na">No due date</span></span></div>
+                  <div class="fields">
+                    <div><span class="k">Statement balance</span><span class="val">$412.80</span></div>
+                    <div data-gone><span class="k">Minimum payment</span><span class="val">$25.00</span><span class="wf-na">Not in this version</span></div>
+                    <div data-gone><span class="k">Credit limit</span><span class="val">$3,500</span><span class="wf-na">Not in this version</span></div>
+                    <div data-gone><span class="k">Purchase APR</span><span class="val">19.49%</span><span class="wf-na">Not in this version</span></div>
+                  </div>
+                </div>
+                <div class="wf-toast mx-note"><svg class="ico"><use href="#i-info"/></svg><span>MX's current version removed due date, minimum, limit and APR. Its previous version still returns them.</span></div>
+              </div>
+            </div>
+          </div>
+          <figcaption>Try: switch the data source to see which fields MX's current version leaves out.</figcaption>
+        </figure>
+      </article>
+
+      <!-- 4. Bills & subscriptions -->
+      <article class="uc" id="uc-bills" data-g="today">
+        <div class="uc-text">
+          <h3>Bills, subscriptions and paychecks</h3>
+          <p class="what">Every repeating charge and deposit in one list: how often it comes, when it's next due, and what changed.</p>
+          <dl>
+            <div><dt>With MX</dt><dd>Repeating transactions, labelled bill, subscription or income, with nine frequencies from weekly to yearly and a predicted next date. Insights flag price increases and surprise charges.</dd></div>
+            <div><dt>Without MX</dt><dd>Plaid's recurring data does the same job. It's switched on in our Plaid account and not used yet.</dd></div>
+            <div><dt>Watch out</dt><dd>MX only recognises a merchant seen in at least 50 transactions across MX, so a local biller or a payment to a friend can be missed.</dd></div>
+          </dl>
+          <div class="uc-tags"><span class="vchip v-plaid">No, Plaid has it</span><span class="speed" data-s="1"></span><span class="plan-tag">In today's plans: <strong>Partly</strong>, Coming up shows card bills only</span></div>
+        </div>
+        <figure>
+          <div class="phone" data-mock="bills" aria-label="Wireframe: bills and subscriptions">
+            <div class="screen">
+              <div class="sbar" aria-hidden="true"><span>9:41</span><span class="sb-r"><i></i><i></i><i></i><i></i></span></div>
+              <div class="sbody">
+                <div><div class="wf-title">Repeating</div><div class="wf-sub" data-out="sum" aria-live="polite"></div></div>
+                <div class="wf-seg" role="group" aria-label="Show">
+                  <button type="button" data-kind="bills" aria-pressed="true">Bills</button>
+                  <button type="button" data-kind="subs" aria-pressed="false">Subscriptions</button>
+                  <button type="button" data-kind="income" aria-pressed="false">Income</button>
+                </div>
+                <div class="wf-card" style="gap:0;padding-block:4px" data-list="bills"></div>
+              </div>
+              <div class="wf-sheet-scrim" data-close></div>
+              <div class="wf-sheet" role="dialog" aria-modal="false" aria-label="Charge history">
+                <div class="wf-line"><span><span class="wf-nm" data-out="sheet-name"></span><br><span class="wf-meta" data-out="sheet-meta"></span></span><button type="button" class="wf-x" data-close aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+                <svg class="wf-chart" data-chart="bill-history" role="img" aria-label="Last six charges"></svg>
+                <p class="wf-hint" data-out="sheet-hint"></p>
+              </div>
+            </div>
+          </div>
+          <figcaption>Try: switch between bills, subscriptions and income, then tap a row for its history.</figcaption>
+        </figure>
+      </article>
+
+      <!-- 5. Clean rows -->
+      <article class="uc" id="uc-clean" data-g="today">
+        <div class="uc-text">
+          <h3>Cleaner transaction rows</h3>
+          <p class="what">Merchant names and logos instead of raw bank text, and the restaurant behind a delivery order.</p>
+          <dl>
+            <div><dt>With MX</dt><dd><code>merchant</code> gives a name, logo, website and how confident the match is. <code>counterparties</code> lists every party in a payment, so a delivery order names both the app and the restaurant.</dd></div>
+            <div><dt>Without MX</dt><dd>Plaid already sends merchant names, logos and counterparties. We don't show them yet.</dd></div>
+            <div><dt>Watch out</dt><dd>Nothing much: it's a quick win either way.</dd></div>
+          </dl>
+          <div class="uc-tags"><span class="vchip v-plaid">No, Plaid has it</span><span class="speed" data-s="0" data-t="None, we have it"></span><span class="plan-tag">In today's plans: <strong>Partly</strong></span></div>
+        </div>
+        <figure>
+          <div class="phone" data-mock="clean" aria-label="Wireframe: transaction rows">
+            <div class="screen" data-clean="raw">
+              <div class="sbar" aria-hidden="true"><span>9:41</span><span class="sb-r"><i></i><i></i><i></i><i></i></span></div>
+              <div class="sbody">
+                <div><div class="wf-title">Activity</div><div class="wf-sub">This week</div></div>
+                <div class="wf-seg" role="group" aria-label="Row text">
+                  <button type="button" data-clean-btn="raw" aria-pressed="true">Bank's text</button>
+                  <button type="button" data-clean-btn="clean" aria-pressed="false">Cleaned up</button>
+                </div>
+                <div class="wf-card" style="gap:0;padding-block:4px">
+                  <div class="wf-row"><span class="wf-logo" data-v="clean"></span><span class="wf-logo plain" data-v="raw"></span><span><span class="wf-nm" data-v="clean">Corner Coffee</span><span class="wf-nm raw-txt" data-v="raw">SQ *CORNER CFE 4471</span><br><span class="wf-meta" data-v="clean">Coffee shops · Thu</span><span class="wf-meta" data-v="raw">Thu</span></span><span class="wf-amt">$6.40</span></div>
+                  <div class="wf-row"><span class="wf-logo" data-v="clean"></span><span class="wf-logo plain" data-v="raw"></span><span><span class="wf-nm" data-v="clean">Burger Place</span><span class="wf-nm raw-txt" data-v="raw">DD *DELIVERY BURGERPL</span><br><span class="wf-meta" data-v="clean">via a delivery app · Fast food · Wed</span><span class="wf-meta" data-v="raw">Wed</span></span><span class="wf-amt">$23.18</span></div>
+                  <div class="wf-row"><span class="wf-logo" data-v="clean"></span><span class="wf-logo plain" data-v="raw"></span><span><span class="wf-nm" data-v="clean">Fresh Market</span><span class="wf-nm raw-txt" data-v="raw">POS DEBIT 1203 FRESHMKT #22</span><br><span class="wf-meta" data-v="clean">Groceries · Wed</span><span class="wf-meta" data-v="raw">Wed</span></span><span class="wf-amt">$86.32</span></div>
+                  <div class="wf-row"><span class="wf-logo" data-v="clean"></span><span class="wf-logo plain" data-v="raw"></span><span><span class="wf-nm" data-v="clean">Streaming service</span><span class="wf-nm raw-txt" data-v="raw">PMT *STREAMSVC 4029</span><br><span class="wf-meta" data-v="clean">via a payment app · Subscriptions · Tue</span><span class="wf-meta" data-v="raw">Tue</span></span><span class="wf-amt">$15.49</span></div>
+                  <div class="wf-row"><span class="wf-logo" data-v="clean"></span><span class="wf-logo plain" data-v="raw"></span><span><span class="wf-nm" data-v="clean">Online store</span><span class="wf-nm raw-txt" data-v="raw">ONLINE MKTP*2K4ZX7Q1</span><br><span class="wf-meta" data-v="clean">Shopping · Mon</span><span class="wf-meta" data-v="raw">Mon</span></span><span class="wf-amt">$41.99</span></div>
+                </div>
+                <p class="wf-hint">Logos are placeholders.</p>
+              </div>
+            </div>
+          </div>
+          <figcaption>Try: switch between the bank's own text and the cleaned-up version.</figcaption>
+        </figure>
+      </article>
+
+      <!-- 6. Fix a category -->
+      <article class="uc" id="uc-fix" data-g="today">
+        <div class="uc-text">
+          <h3>Fix a category once</h3>
+          <p class="what">Change a transaction's category or name, and have it stick for every matching charge, past and future.</p>
+          <dl>
+            <div><dt>With MX</dt><dd>Transaction updates, transaction rules, custom categories, tags and splits, all stored on MX. MX creates a rule on its own once someone makes the same change three times.</dd></div>
+            <div><dt>Without MX</dt><dd>A few tables in our database, and a step in our sync that applies rules to new transactions.</dd></div>
+            <div><dt>Watch out</dt><dd>Our app has no way to correct a category today, so this fills a real gap whichever way we go.</dd></div>
+          </dl>
+          <div class="uc-tags"><span class="vchip v-build">No, build it</span><span class="speed" data-s="1"></span><span class="plan-tag">In today's plans: <strong>Not yet</strong>, a known gap</span></div>
+        </div>
+        <figure>
+          <div class="phone" data-mock="fix" aria-label="Wireframe: change a category">
+            <div class="screen">
+              <div class="sbar" aria-hidden="true"><span>9:41</span><span class="sb-r"><i></i><i></i><i></i><i></i></span></div>
+              <div class="sbody">
+                <div><div class="wf-title">Transaction</div><div class="wf-sub">Thu, Dec 3 · Card ••42</div></div>
+                <div class="wf-card">
+                  <div class="wf-row"><span class="wf-logo"></span><span><span class="wf-nm">Corner Coffee</span><br><span class="wf-meta" data-out="cat">Restaurants</span></span><span class="wf-amt">$6.40</span></div>
+                  <button type="button" class="wf-btn ghost" data-open>Change category</button>
+                </div>
+                <div class="wf-toast" data-out="done" hidden><svg class="ico"><use href="#i-check"/></svg><span data-out="done-text"></span></div>
+                <button type="button" class="wf-btn ghost" data-reset hidden>Reset the example</button>
+                <div class="wf-card" style="gap:4px">
+                  <div class="wf-sub">Earlier at Corner Coffee</div>
+                  <div class="wf-line"><span class="wf-meta">14 charges since June</span><span class="wf-meta" data-out="past">Restaurants</span></div>
+                </div>
+              </div>
+              <div class="wf-sheet-scrim" data-close></div>
+              <div class="wf-sheet" role="dialog" aria-modal="false" aria-label="Choose a category">
+                <div class="wf-line"><span class="wf-nm">Choose a category</span><button type="button" class="wf-x" data-close aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+                <div role="radiogroup" aria-label="Category">
+                  <label class="wf-radio"><input type="radio" name="fixcat" value="Coffee shops" checked> Coffee shops</label>
+                  <label class="wf-radio"><input type="radio" name="fixcat" value="Restaurants"> Restaurants</label>
+                  <label class="wf-radio"><input type="radio" name="fixcat" value="Fast food"> Fast food</label>
+                  <label class="wf-radio"><input type="radio" name="fixcat" value="Groceries"> Groceries</label>
+                </div>
+                <div class="wf-line" style="padding-top:6px;border-top:1px solid var(--wf-line)"><span><span class="wf-nm">Every Corner Coffee charge</span><br><span class="wf-meta">The 14 earlier ones and all future ones</span></span><button type="button" class="wf-switch" role="switch" aria-checked="true" aria-label="Apply to every Corner Coffee charge" data-rule></button></div>
+                <button type="button" class="wf-btn primary" data-save>Save</button>
+              </div>
+            </div>
+          </div>
+          <figcaption>Try: pick a new category, choose whether it applies to every charge from this merchant, and save.</figcaption>
+        </figure>
+      </article>
+
+      <!-- 7. Alerts -->
+      <article class="uc" id="uc-alerts" data-g="beyond">
+        <div class="uc-text">
+          <h3>Alerts worth getting</h3>
+          <p class="what">A heads-up when cash runs low, a card payment is due, a big charge posts or a fee appears.</p>
+          <dl>
+            <div><dt>With MX</dt><dd>A notifications webhook covering low balance, payment reminders (with minimum and due date), large expenses and deposits, fees, international charges, and budget and goal alerts.</dd></div>
+            <div><dt>Without MX</dt><dd>Rules in our sync plus our own push notifications. MX can't push to our app anyway: its push only works inside MX's own mobile app.</dd></div>
+            <div><dt>Watch out</dt><dd>People choose thresholds in MX's own settings screen. There's no API for them.</dd></div>
+          </dl>
+          <div class="uc-tags"><span class="vchip v-build">No, build it</span><span class="speed" data-s="2"></span><span class="plan-tag">In today's plans: <strong>No</strong></span></div>
+        </div>
+        <figure>
+          <div class="phone" data-mock="alerts" aria-label="Wireframe: alerts">
+            <div class="screen">
+              <div class="sbar" aria-hidden="true"><span>9:41</span><span class="sb-r"><i></i><i></i><i></i><i></i></span></div>
+              <div class="sbody">
+                <div class="lock-time">9:41</div>
+                <div class="notif"><span class="wf-logo"></span><span><span class="wf-nm">Checking is below $500</span><br><span class="wf-meta">$468 left after a $92.15 charge</span></span><span class="wf-meta">now</span></div>
+                <div class="notif"><span class="wf-logo"></span><span><span class="wf-nm">Card ••42 is due Wednesday</span><br><span class="wf-meta">Minimum $35 · statement $1,184.20</span></span><span class="wf-meta">2h</span></div>
+                <div class="wf-card">
+                  <div class="wf-line"><span class="wf-nm">Low cash alert</span><span class="wf-amt" data-out="thr">$500</span></div>
+                  <label class="vh" for="thr-range">Alert when checking drops below</label>
+                  <input class="wf-range" id="thr-range" type="range" min="100" max="2500" step="50" value="500">
+                  <svg class="wf-chart" data-chart="alerts" role="img" aria-label="Checking balance over the last 30 days with the alert threshold."></svg>
+                  <p class="wf-hint" data-out="alert-count" aria-live="polite"></p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <figcaption>Try: drag the threshold to see how often it would have alerted in the last 30 days.</figcaption>
+        </figure>
+      </article>
+
+      <!-- 8. Budgets and plan -->
+      <article class="uc" id="uc-plan" data-g="beyond">
+        <div class="uc-text">
+          <h3>Budgets and a monthly plan</h3>
+          <p class="what">Set amounts by category, or let the app suggest them from the last two months, and see what's left to spend.</p>
+          <dl>
+            <div><dt>With MX</dt><dd>Budgets (generated from two months of history, with projected spending and off-track flags), a monthly spending plan with rollover, and a cash-flow profile.</dd></div>
+            <div><dt>Without MX</dt><dd>Stored amounts plus monthly sums and a projection.</dd></div>
+            <div><dt>Watch out</dt><dd>This would change our strategy, which today says "a snapshot, not a budget". MX also now lists its own spending-plan screen as legacy.</dd></div>
+          </dl>
+          <div class="uc-tags"><span class="vchip v-build">No, build it</span><span class="speed" data-s="2"></span><span class="plan-tag">In today's plans: <strong>No</strong>, a strategy change</span></div>
+        </div>
+        <figure>
+          <div class="phone" data-mock="plan" aria-label="Wireframe: monthly plan">
+            <div class="screen">
+              <div class="sbar" aria-hidden="true"><span>9:41</span><span class="sb-r"><i></i><i></i><i></i><i></i></span></div>
+              <div class="sbody">
+                <div><div class="wf-title">December plan</div><div class="wf-sub">Left to spend this month</div><div class="wf-big" data-out="left" aria-live="polite"></div></div>
+                <div class="wf-card" style="gap:6px">
+                  <div class="wf-line"><span class="wf-meta">Income, 2 paychecks</span><span class="wf-amt">$4,820</span></div>
+                  <div class="wf-line"><span class="wf-meta">Bills and subscriptions</span><span class="wf-amt">−$2,105</span></div>
+                  <div class="wf-line"><span class="wf-meta">Planned, below</span><span class="wf-amt" data-out="planned"></span></div>
+                  <div class="wf-line"><span class="wf-meta">Other spending so far</span><span class="wf-amt">−$214</span></div>
+                </div>
+                <div class="wf-line"><span class="wf-nm">Planned</span><button type="button" class="wf-btn ghost" style="padding:5px 9px;font-size:11px" data-suggest>Suggest from last 2 months</button></div>
+                <div class="wf-card" style="gap:0;padding-block:4px" data-list="plan"></div>
+                <div class="wf-line"><span><span class="wf-nm">Roll over unspent dining</span><br><span class="wf-meta">$46 left from November</span></span><button type="button" class="wf-switch" role="switch" aria-checked="false" aria-label="Roll over unspent dining money" data-roll></button></div>
+              </div>
+            </div>
+          </div>
+          <figcaption>Try: suggest amounts, adjust them, and roll over last month's unspent dining money.</figcaption>
+        </figure>
+      </article>
+
+      <!-- 9. Goals -->
+      <article class="uc" id="uc-goals" data-g="beyond">
+        <div class="uc-text">
+          <h3>Goals and payoff plans</h3>
+          <p class="what">Save toward something or pay cards down, with a finish date that moves as the monthly amount changes.</p>
+          <dl>
+            <div><dt>With MX</dt><dd>Goals for saving or paying off, on debt, savings, retirement and emergency-fund tracks, with a priority order and a projected finish date. MX's debt payoff view is a pre-built screen only, not part of the API.</dd></div>
+            <div><dt>Without MX</dt><dd>Straightforward maths once we have balances, APRs and minimums, which Plaid gives us.</dd></div>
+            <div><dt>Watch out</dt><dd>Beyond today's plans.</dd></div>
+          </dl>
+          <div class="uc-tags"><span class="vchip v-build">No, build it</span><span class="speed" data-s="1"></span><span class="plan-tag">In today's plans: <strong>No</strong></span></div>
+        </div>
+        <figure>
+          <div class="phone" data-mock="goals" aria-label="Wireframe: goals and payoff">
+            <div class="screen" data-tab="save">
+              <div class="sbar" aria-hidden="true"><span>9:41</span><span class="sb-r"><i></i><i></i><i></i><i></i></span></div>
+              <div class="sbody">
+                <div><div class="wf-title">Goals</div><div class="wf-sub">Saving and paying down</div></div>
+                <div class="wf-seg" role="group" aria-label="Goal type">
+                  <button type="button" data-tab-btn="save" aria-pressed="true">Save</button>
+                  <button type="button" data-tab-btn="pay" aria-pressed="false">Pay off cards</button>
+                </div>
+                <div class="step-panel" data-panel="save">
+                  <div class="wf-card">
+                    <div class="wf-line"><span class="wf-nm">Emergency fund</span><span class="wf-meta">$1,800 of $5,000</span></div>
+                    <div class="wf-prog"><span style="width:36%"></span></div>
+                    <div class="wf-line"><span class="wf-meta">Each month</span><span class="wf-amt" data-out="save-amt">$300</span></div>
+                    <label class="vh" for="save-range">Monthly saving amount</label>
+                    <input class="wf-range" id="save-range" type="range" min="50" max="1000" step="25" value="300">
+                    <div class="wf-line"><span class="wf-meta">Done by</span><span class="wf-nm" data-out="save-date" aria-live="polite"></span></div>
+                  </div>
+                  <p class="wf-hint">Projection assumes the same amount every month, starting in January.</p>
+                </div>
+                <div class="step-panel" data-panel="pay" hidden>
+                  <div class="wf-seg sm" role="group" aria-label="Payoff order">
+                    <button type="button" data-order="avalanche" aria-pressed="true">Highest interest first</button>
+                    <button type="button" data-order="snowball" aria-pressed="false">Smallest balance first</button>
+                  </div>
+                  <div class="wf-card" style="gap:0;padding-block:4px" data-list="payoff"></div>
+                  <div class="wf-card" style="gap:6px">
+                    <div class="wf-line"><span class="wf-meta">Toward cards each month</span><span class="wf-amt" data-out="pay-amt">$300</span></div>
+                    <label class="vh" for="pay-range">Monthly amount toward cards</label>
+                    <input class="wf-range" id="pay-range" type="range" min="100" max="800" step="25" value="300">
+                    <div class="wf-line"><span class="wf-meta">Interest paid along the way</span><span class="wf-amt" data-out="pay-int" aria-live="polite"></span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <figcaption>Try: change the monthly amount, and compare the two payoff orders.</figcaption>
+        </figure>
+      </article>
+
+      <!-- 10. Net worth -->
+      <article class="uc" id="uc-worth" data-g="beyond">
+        <div class="uc-text">
+          <h3>Net worth and statements</h3>
+          <p class="what">What you own minus what you owe, month by month, with each account's statements a tap away.</p>
+          <dl>
+            <div><dt>With MX</dt><dd>Month-end balances per account, investment holdings with cost basis and gains, manual accounts for things like a car, and statement PDFs.</dd></div>
+            <div><dt>Without MX</dt><dd>Plaid's investment data is switched on and unused, we've saved our own balance history since mid-November, and Plaid also offers statements.</dd></div>
+            <div><dt>Watch out</dt><dd>MX doesn't say how far back its month-end balances go.</dd></div>
+          </dl>
+          <div class="uc-tags"><span class="vchip v-plaid">No, Plaid has it</span><span class="speed" data-s="1"></span><span class="plan-tag">In today's plans: <strong>No</strong></span></div>
+        </div>
+        <figure>
+          <div class="phone" data-mock="worth" aria-label="Wireframe: net worth">
+            <div class="screen">
+              <div class="sbar" aria-hidden="true"><span>9:41</span><span class="sb-r"><i></i><i></i><i></i><i></i></span></div>
+              <div class="sbody">
+                <div><div class="wf-title">Net worth</div><div class="wf-big" data-out="nw" aria-live="polite"></div></div>
+                <div class="wf-card">
+                  <svg class="wf-chart" data-chart="worth" role="img" aria-label="Net worth by month, July to December, rising from $30,200 to $32,800 without the car."></svg>
+                  <div class="wf-line"><span><span class="wf-nm">Include car</span><br><span class="wf-meta">Added by hand, $14,400</span></span><button type="button" class="wf-switch" role="switch" aria-checked="false" aria-label="Include the car in net worth" data-car></button></div>
+                </div>
+                <div class="wf-card" style="gap:5px">
+                  <div class="wf-line"><span class="wf-meta">Cash</span><span class="wf-amt">$9,740</span></div>
+                  <div class="wf-line"><span class="wf-meta">Investments</span><span class="wf-amt">$25,253</span></div>
+                  <div class="wf-line"><span class="wf-meta">Cards</span><span class="wf-amt">−$2,193</span></div>
+                  <div class="wf-line" data-car-row hidden><span class="wf-meta">Car</span><span class="wf-amt">$14,400</span></div>
+                </div>
+                <div class="wf-card" style="gap:0;padding-block:4px">
+                  <div class="wf-row"><svg class="ico" aria-hidden="true"><use href="#i-doc"/></svg><span><span class="wf-nm">Card ••42</span><br><span class="wf-meta">November statement · PDF</span></span><svg class="ico" style="width:14px;height:14px;color:var(--wf-mid)" aria-hidden="true"><use href="#i-right"/></svg></div>
+                  <div class="wf-row"><svg class="ico" aria-hidden="true"><use href="#i-doc"/></svg><span><span class="wf-nm">Checking ••12</span><br><span class="wf-meta">November statement · PDF</span></span><svg class="ico" style="width:14px;height:14px;color:var(--wf-mid)" aria-hidden="true"><use href="#i-right"/></svg></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <figcaption>Try: include or leave out a car added by hand, and hover the line.</figcaption>
+        </figure>
+      </article>
+
+      <!-- 11. Rewards -->
+      <article class="uc" id="uc-rewards" data-g="beyond mx">
+        <div class="uc-text">
+          <h3>Points, miles and card perks</h3>
+          <p class="what">Each card's points or miles balance, and facts like the annual fee and when an intro rate ends.</p>
+          <dl>
+            <div><dt>With MX</dt><dd><code>rewards</code> gives each card's balance and its unit (points or miles). <code>credit_card_products</code> gives facts such as the annual fee, intro APR periods and the kind of rewards.</dd></div>
+            <div><dt>Without MX</dt><dd>We can't. This is the one kind of data MX has that our current setup doesn't.</dd></div>
+            <div><dt>Watch out</dt><dd>Show only: recommending other cards is outside our current plans.</dd></div>
+          </dl>
+          <div class="uc-tags"><span class="vchip v-mx">Yes, MX only</span><span class="speed" data-s="3"></span><span class="plan-tag">In today's plans: <strong>No</strong></span></div>
+        </div>
+        <figure>
+          <div class="phone" data-mock="rewards" aria-label="Wireframe: rewards">
+            <div class="screen">
+              <div class="sbar" aria-hidden="true"><span>9:41</span><span class="sb-r"><i></i><i></i><i></i><i></i></span></div>
+              <div class="sbody">
+                <div><div class="wf-title">Rewards</div><div class="wf-sub">Balances as of yesterday</div></div>
+                <div class="wf-card" style="gap:0;padding-block:4px" data-list="rewards"></div>
+                <p class="wf-hint">Points and miles can't be added together, so each card shows its own unit.</p>
+              </div>
+              <div class="wf-sheet-scrim" data-close></div>
+              <div class="wf-sheet" role="dialog" aria-modal="false" aria-label="Card perks">
+                <div class="wf-line"><span><span class="wf-nm" data-out="rw-name"></span><br><span class="wf-meta" data-out="rw-bal"></span></span><button type="button" class="wf-x" data-close aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button></div>
+                <div class="fields" data-out="rw-facts"></div>
+              </div>
+            </div>
+          </div>
+          <figcaption>Try: tap a card to see its perks.</figcaption>
+        </figure>
+      </article>
+
+      <!-- 12. Connect flow -->
+      <article class="uc" id="uc-connect" data-g="beyond mx">
+        <div class="uc-text">
+          <h3>Our own bank-connection flow</h3>
+          <p class="what">Bank search, sign-in, security codes and "connecting" states, designed by us end to end.</p>
+          <dl>
+            <div><dt>With MX</dt><dd>Bank search with each bank's sign-in fields, connections, security challenges, an OAuth link, and 22 connection states with suggested messages for each.</dd></div>
+            <div><dt>Without MX</dt><dd>Plaid's sign-in runs on Plaid's own screens. We can style around it, not inside it.</dd></div>
+            <div><dt>Watch out</dt><dd>For banks without OAuth our app would handle people's bank passwords, which means more security work. Big banks use OAuth either way.</dd></div>
+          </dl>
+          <div class="uc-tags"><span class="vchip v-mx">Yes, MX only</span><span class="speed" data-s="0" data-t="None, more work"></span><span class="plan-tag">In today's plans: <strong>No</strong></span></div>
+        </div>
+        <figure>
+          <div class="phone" data-mock="connect" aria-label="Wireframe: connect a bank">
+            <div class="screen">
+              <div class="sbar" aria-hidden="true"><span>9:41</span><span class="sb-r"><i></i><i></i><i></i><i></i></span></div>
+              <div class="sbody">
+                <div class="steps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+                <div class="step-panel" data-step="0">
+                  <div><div class="wf-title">Add a bank</div><div class="wf-sub">Search over 10,000 banks and credit unions</div></div>
+                  <div class="field"><svg class="ico" style="width:15px;height:15px" aria-hidden="true"><use href="#i-search"/></svg>Search</div>
+                  <div class="wf-card" style="gap:0;padding-block:4px">
+                    <button type="button" class="wf-row" data-bank="First National" data-type="oauth"><span class="wf-logo"></span><span class="wf-nm">First National</span><span class="wf-pill">OAuth</span></button>
+                    <button type="button" class="wf-row" data-bank="Lakeside Credit Union" data-type="password"><span class="wf-logo"></span><span class="wf-nm">Lakeside Credit Union</span><span class="wf-pill">Password</span></button>
+                    <button type="button" class="wf-row" data-bank="Metro Savings" data-type="oauth"><span class="wf-logo"></span><span class="wf-nm">Metro Savings</span><span class="wf-pill">OAuth</span></button>
+                    <button type="button" class="wf-row" data-bank="Coastal Bank" data-type="password"><span class="wf-logo"></span><span class="wf-nm">Coastal Bank</span><span class="wf-pill">Password</span></button>
+                  </div>
+                </div>
+                <div class="step-panel" data-step="1" hidden>
+                  <div><div class="wf-title" data-out="bank-title"></div><div class="wf-sub" data-out="bank-sub"></div></div>
+                  <div data-signin="oauth" class="step-panel">
+                    <div class="wf-card"><span class="wf-logo" style="width:44px;height:44px;border-radius:12px"></span><p class="ins-b">You'll sign in on your bank's own page. We never see your password.</p></div>
+                    <button type="button" class="wf-btn primary" data-next>Continue to your bank</button>
+                    <p class="wf-hint">Opens a secure browser window, not a WebView, as MX requires.</p>
+                  </div>
+                  <div data-signin="password" class="step-panel" hidden>
+                    <div class="field">Username</div>
+                    <div class="field"><svg class="ico" style="width:15px;height:15px" aria-hidden="true"><use href="#i-lock"/></svg>Password</div>
+                    <button type="button" class="wf-btn primary" data-next>Sign in</button>
+                    <p class="wf-hint">This bank has no OAuth, so our app collects the password and passes it to MX.</p>
+                  </div>
+                </div>
+                <div class="step-panel" data-step="2" hidden>
+                  <div><div class="wf-title">Check it's you</div><div class="wf-sub">Enter the code your bank texted to ••4821</div></div>
+                  <div class="code-boxes" aria-hidden="true"><i>4</i><i>8</i><i>1</i><i>0</i><i></i><i></i></div>
+                  <button type="button" class="wf-btn primary" data-next>Verify</button>
+                  <p class="wf-hint">MX reports this as the "challenged" state and sends the question for us to show.</p>
+                </div>
+                <div class="step-panel" data-step="3" hidden>
+                  <div><div class="wf-title">Connecting</div><div class="wf-sub" data-out="bank-connecting"></div></div>
+                  <div class="indeterminate" role="progressbar" aria-label="Connecting"></div>
+                  <p class="wf-hint">This can take a minute. We'd poll MX every few seconds until it's connected.</p>
+                  <button type="button" class="wf-btn ghost" data-next>Skip ahead</button>
+                </div>
+                <div class="step-panel" data-step="4" hidden>
+                  <div><div class="wf-title">3 accounts found</div><div class="wf-sub">Choose what to include</div></div>
+                  <div class="wf-card" style="gap:0;padding-block:4px">
+                    <label class="wf-radio"><input type="checkbox" checked> Checking ••12</label>
+                    <label class="wf-radio"><input type="checkbox" checked> Savings ••88</label>
+                    <label class="wf-radio"><input type="checkbox" checked> Card ••42</label>
+                  </div>
+                  <button type="button" class="wf-btn primary" data-restart>Done</button>
+                </div>
+                <button type="button" class="wf-btn ghost" data-back hidden>Back</button>
+              </div>
+            </div>
+          </div>
+          <figcaption>Try: pick a bank and step through. OAuth banks send people to the bank's own page; the others need our own password form.</figcaption>
+        </figure>
+      </article>
+    </div>
+  </section>
+
+  <section id="buy" aria-labelledby="h-buy">
+    <h2 id="h-buy">Build or buy</h2>
+    <p class="intro">Sorting everything MX offers by whether anyone could build it. Only the first group truly needs a provider, and Plaid already covers nearly all of it.</p>
+    <div class="tiers">
+      <div class="tier">
+        <div><h3><span class="mark s t-provider" aria-hidden="true"></span><span class="lbl">Needs a data provider</span></h3><p class="why">Someone has to connect to the banks.</p></div>
+        <ul class="items"><li>Bank connections</li><li>Balances and transactions</li><li>Card bills: due date, minimum, APR</li><li>Investments</li><li>Statements</li><li>Rewards and card perks</li></ul>
+        <p class="note">Plaid covers all of these except rewards and card perks.</p>
+      </div>
+      <div class="tier">
+        <div><h3><span class="mark d t-bought" aria-hidden="true"></span><span class="lbl">Better bought</span></h3><p class="why">Learned from many people's data.</p></div>
+        <ul class="items"><li>Merchant names and logos</li><li>Categories</li><li>Recurring detection</li></ul>
+        <p class="note">Plaid covers these. MX's versions would replace Plaid's rather than add to them, unless we paid for both.</p>
+      </div>
+      <div class="tier">
+        <div><h3><span class="mark c t-build" aria-hidden="true"></span><span class="lbl">Build ourselves</span></h3><p class="why">Mostly storage and arithmetic.</p></div>
+        <ul class="items"><li>Budgets</li><li>Goals</li><li>Monthly plans</li><li>Category totals</li><li>Tags</li><li>Rules</li><li>Splits</li><li>Insight rules and wording</li><li>Alerts and push</li><li>Net worth</li><li>Debt payoff maths</li><li>Cash forecasts</li></ul>
+        <p class="note">Building these keeps the logic, the words and the screens ours, and that's where we compete. An API saves backend time; it doesn't design screens, and the screens are most of the work.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="risks" aria-labelledby="h-risks">
+    <h2 id="h-risks">What gets in the way</h2>
+    <p class="intro">The costs of adopting MX, most serious first.</p>
+    <ol class="risks">
+      <li class="risk"><span class="sev sev-block">Blocker</span><div><h3>It's a switch, not an add-on</h3><p>MX's engines only run on banks connected through MX. Every bank would be linked again through MX, and our sync rebuilt around it.</p></div></li>
+      <li class="risk"><span class="sev sev-block">Blocker</span><div><h3>The newest version drops card bill data</h3><p>Due date, minimum payment, credit limit, APR and last payment were removed from accounts in v20260929. Accounts went from about 60 fields to 10.</p></div></li>
+      <li class="risk"><span class="sev sev-sig">Significant</span><div><h3>Older and shorter data</h3><p>MX refreshes each bank about once a day. An on-demand refresh needs the person in the app and is allowed at most every 3 hours. New connections bring 90 days of history, or up to 24 months with a separate request. Today we sync every 5 minutes and start with 2 years.</p></div></li>
+      <li class="risk"><span class="sev sev-sig">Significant</span><div><h3>We'd build the bank sign-in ourselves</h3><p>Search, sign-in, security questions, the OAuth hand-off and 22 connection states, plus handling bank passwords for banks without OAuth.</p></div></li>
+      <li class="risk"><span class="sev sev-sig">Significant</span><div><h3>Unknown price, sold through sales</h3><p>MX publishes no prices. Production access, OAuth registration with banks and many features go through MX staff. Its personal-finance tools are designed mainly for banks' own apps.</p></div></li>
+      <li class="risk"><span class="sev sev-man">Manageable</span><div><h3>MX's words, on MX's timing</h3><p>Insight text comes from MX, in English only, and often reads as a verdict. Monthly insights arrive between the 5th and 9th of the month, whenever MX runs them.</p></div></li>
+      <li class="risk"><span class="sev sev-man">Manageable</span><div><h3>A fixed IP address</h3><p>MX only accepts calls from approved, fixed IP addresses. Our hosting would need one, or a small proxy that has one.</p></div></li>
+      <li class="risk"><span class="sev sev-man">Manageable</span><div><h3>Breaking versions</h3><p>MX released versions that break older integrations in July 2025 and September 2026. Endpoints retired on the current version stop working about 6 months later.</p></div></li>
+    </ol>
+  </section>
+
+  <section id="compare" aria-labelledby="h-compare">
+    <h2 id="h-compare">Side by side</h2>
+    <p class="intro">Plaid as we use it today, against MX's current version. A tick marks the stronger side where there is one.</p>
+    <div class="tbl-wrap">
+      <table class="cmp">
+        <thead><tr><th scope="col">What we need</th><th scope="col">Plaid, today</th><th scope="col">MX v20260929</th></tr></thead>
+        <tbody>
+          <tr><td>Linking a bank</td><td>Plaid's own sign-in screens</td><td>We design every screen: more control, more work</td></tr>
+          <tr><td>Card statement balance</td><td>Yes</td><td>Yes</td></tr>
+          <tr><td>Card due date, minimum, limit and APR</td><td class="win">Yes<span class="edge"><svg class="ico"><use href="#i-check"/></svg>Stronger</span></td><td>No: removed in this version</td></tr>
+          <tr><td>How fresh</td><td class="win">Synced every 5 minutes, plus update messages<span class="edge"><svg class="ico"><use href="#i-check"/></svg>Stronger</span></td><td>About daily; on demand at most every 3 hours</td></tr>
+          <tr><td>History when a bank is linked</td><td class="win">Up to 2 years<span class="edge"><svg class="ico"><use href="#i-check"/></svg>Stronger</span></td><td>90 days, or 2 years with an extra request</td></tr>
+          <tr><td>Categories, merchant names and logos</td><td>Plaid's</td><td>MX's 119 categories, names and logos</td></tr>
+          <tr><td>Recurring bills and income</td><td>Available, not used yet</td><td>Built in</td></tr>
+          <tr><td>People's edits and rules</td><td>We'd store them</td><td class="win">Built in<span class="edge"><svg class="ico"><use href="#i-check"/></svg>Stronger</span></td></tr>
+          <tr><td>Insights, budgets, plans, goals, alerts</td><td>We'd build them</td><td class="win">Built in<span class="edge"><svg class="ico"><use href="#i-check"/></svg>Stronger</span></td></tr>
+          <tr><td>Points, miles and card perks</td><td>Not available</td><td class="win">Available<span class="edge"><svg class="ico"><use href="#i-check"/></svg>Stronger</span></td></tr>
+          <tr><td>Price</td><td class="win">Published, and already in place<span class="edge"><svg class="ico"><use href="#i-check"/></svg>Stronger</span></td><td>Not published</td></tr>
+          <tr><td>Effort from where we are</td><td class="win">Already built<span class="edge"><svg class="ico"><use href="#i-check"/></svg>Stronger</span></td><td>Re-link every bank, rebuild sync, design sign-in</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="next" aria-labelledby="h-next">
+    <h2 id="h-next">What we recommend</h2>
+    <ol class="recs">
+      <li><div><strong>Stay on Plaid</strong><p>It fits our cash-and-cards focus better than MX's current version, and it's already built.</p></div></li>
+      <li><div><strong>Treat MX's Insights Library as a free spec</strong><p>Its 83 insight rules are published in detail. Pick the few that fit the monthly review and write them in our own voice. Browse them below.</p></div></li>
+      <li><div><strong>Build these five first</strong><p><a href="#uc-cover">Will my cash cover what's due?</a>, <a href="#uc-bills">bills, subscriptions and paychecks</a>, <a href="#uc-fix">fix a category once</a>, <a href="#uc-recap">a monthly recap</a> and <a href="#uc-clean">cleaner transaction rows</a>.</p></div></li>
+      <li><div><strong>Use the Plaid data we already have</strong><p>Recurring streams, merchant logos and the party behind platform payments are available today and unused.</p></div></li>
+      <li><div><strong>Try MX's test environment if we want to see it first-hand</strong><p>Developer keys are free. Sign-up needs an email on a company domain, and requests must come from an approved IP address. MX's test banks show what its responses look like, but not how it handles real banks.</p></div></li>
+      <li><div><strong>Look at MX again when something changes</strong><p>If we want rewards data, if Plaid connections fail for real users, or if a bigger app needs a second provider.</p></div></li>
+    </ol>
+    <h3 style="margin-top:12px">Questions for MX, if we take it further</h3>
+    <ol class="qs">
+      <li>What does it cost for a small consumer app, and is there a minimum?</li>
+      <li>Will due date, minimum payment, credit limit and APR come back to accounts? When does the previous version stop working?</li>
+      <li>Can insights, budgets, plans, goals and notifications be used through the API alone, without MX's screens or mobile app?</li>
+      <li>How well do our users' banks connect: by OAuth or password, and how often do connections succeed?</li>
+      <li>Can background refresh run more often than once a day?</li>
+      <li>Can people's alert thresholds and opt-outs be set through the API?</li>
+      <li>How far back do month-end balances go, and how are they worked out?</li>
+      <li>Can the transaction clean-up tool be bought on its own, to compare MX's categories with Plaid's?</li>
+      <li>What terms apply to a consumer app that isn't a bank?</li>
+    </ol>
+  </section>
+
+  <section id="worth" aria-labelledby="h-worth">
+    <h2 id="h-worth">Things worth knowing</h2>
+    <dl class="know">
+      <div><dt>MX's Insights Library is its most useful page for us</dt><dd>All 83 insights are documented with their exact triggers and default thresholds. Even without MX, it's a ready-made list of ideas for the monthly review.</dd></div>
+      <div><dt>We already get more from Plaid than we use</dt><dd>Recurring bills, merchant logos, the party behind platform payments, and investment data are all available or switched on, and unused.</dd></div>
+      <div><dt>An API saves backend time, not design time</dt><dd>Every feature still needs screens, states and words. That's most of the cost, and MX doesn't remove it.</dd></div>
+      <div><dt>Some of MX's best features are screens only</dt><dd>Its financial health score, net worth, trends and debt payoff views are pre-built widgets, not API features. We'd design those ourselves either way.</dd></div>
+      <div><dt>MX's voice is a product decision</dt><dd>Many insights are verdicts, like "You're off track!", or end in "Transfer funds". We describe what changed and leave actions to people's banks.</dd></div>
+      <div><dt>Testing is free, with two catches</dt><dd>Developer keys cost nothing, but sign-up needs an email on a company domain, and every request must come from an approved, fixed IP address.</dd></div>
+    </dl>
+    <div class="ix" id="ix">
+      <div class="ix-top"><h3>MX's 83 insights</h3><span class="ix-count" id="ix-count" aria-live="polite"></span></div>
+      <div class="ix-controls">
+        <label class="search"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><span class="vh">Search insights</span><input type="search" id="ix-q" placeholder="Search, e.g. subscription" autocomplete="off"></label>
+        <div class="filters" role="group" aria-label="Insight group" id="ix-groups"></div>
+        <div class="filters" role="group" aria-label="Insight features" id="ix-flags">
+          <button type="button" class="fchip" data-flag="p" aria-pressed="false">Worth adapting for us</button>
+          <button type="button" class="fchip" data-flag="n" aria-pressed="false">Can send a notification</button>
+          <button type="button" class="fchip" data-flag="i" aria-pressed="false">Shows beside a transaction</button>
+          <button type="button" class="fchip" data-flag="c" aria-pressed="false">Needs an action we'd support</button>
+        </div>
+      </div>
+      <div class="ix-key" aria-hidden="true"><span><svg class="ico"><use href="#i-bell"/></svg>Notification</span><span><svg class="ico"><use href="#i-rows"/></svg>Beside a transaction</span><span><svg class="ico"><use href="#i-cursor"/></svg>Needs our action</span></div>
+      <ul class="ix-list" id="ix-list"></ul>
+      <p class="muted" style="font-size:14px">"Worth adapting" is our pick for the monthly review, rewritten in our voice. Source: <a href="https://docs.mx.com/products/experience/insights/library">MX Insights Library</a>.</p>
+    </div>
+  </section>
+
+  <section id="method" aria-labelledby="h-method">
+    <h2 id="h-method">How we researched this</h2>
+    <div class="method">
+      <div><h3>What we read</h3><p>Every one of the 186 endpoints in MX's published spec for v20260929, compared with the previous version, plus the API overview pages and MX's guides for connecting banks, personal-finance tools, insights, webhooks, testing and its changelog: over 100 pages in all.</p></div>
+      <div><h3>What we didn't do</h3><p>We didn't create an MX account, make live calls or get prices, which MX doesn't publish. Facts about our Plaid setup come from our own docs.</p></div>
+      <div><h3>How current</h3><p>As of 4 December 2026. MX changes its API often, so check its changelog before deciding anything.</p></div>
+      <div><h3>The wireframes</h3><p>Low fidelity and illustrative: the layouts are sketches, the numbers are made up, and MX-style wording is paraphrased.</p></div>
+    </div>
+    <h3>Sources</h3>
+    <ul class="sources">
+      <li><a href="https://docs.mx.com/api-reference/platform-api/v20260929/overview/introduction">Platform API introduction</a></li>
+      <li><a href="https://docs.mx.com/api-reference/platform-api/v20260929/overview/upgrade-guide">Upgrade guide: what changed in v20260929</a></li>
+      <li><a href="https://docs.mx.com/api-reference/platform-api/v20260929/overview/deprecations">Deprecations and sunset dates</a></li>
+      <li><a href="https://docs.mx.com/api-reference/platform-api/v20260929/overview/aggregation">Aggregation: refresh timing and limits</a></li>
+      <li><a href="https://docs.mx.com/api-reference/platform-api/v20260929/overview/rate-limits">Rate limits</a></li>
+      <li><a href="https://docs.mx.com/api-reference/platform-api/v20260929/overview/authentication-and-security">Authentication and IP allowlisting</a></li>
+      <li><a href="https://docs.mx.com/api-reference/platform-api/v20260929/reference/transactions">Transactions, categories and repeating transactions</a></li>
+      <li><a href="https://docs.mx.com/products/experience/insights">Financial Insights</a> and the <a href="https://docs.mx.com/products/experience/insights/library">Insights Library</a></li>
+      <li><a href="https://docs.mx.com/products/experience/insights/integration-guides/insights-api-guide">Build your own insights UI</a></li>
+      <li><a href="https://docs.mx.com/products/experience/pfm/notifications">Personal-finance notifications</a></li>
+      <li><a href="https://docs.mx.com/products/experience/pfm/integration-guides/build-your-own-spending-plan-ui">Build a spending plan UI</a></li>
+      <li><a href="https://docs.mx.com/products/experience/pfm/integration-guides/personalization/transaction-rules">Transaction rules</a></li>
+      <li><a href="https://docs.mx.com/products/connectivity/overview/connectivity-integration-guides/api-only-flow">Connecting banks without MX's widget</a></li>
+      <li><a href="https://docs.mx.com/products/connectivity/account-aggregation">Account aggregation and history</a></li>
+      <li><a href="https://docs.mx.com/resources/webhooks">Webhooks</a></li>
+      <li><a href="https://docs.mx.com/resources/client-dashboard/manage-api-keys">Developer keys</a> and <a href="https://docs.mx.com/resources/test-platform">testing</a></li>
+      <li><a href="https://docs.mx.com/resources/changelog">Changelog</a></li>
+      <li><a href="https://docs.mx.com/openapi/platform-api/v20260929.yaml">OpenAPI spec, v20260929</a></li>
+    </ul>
+  </section>
+</main>
+
+<footer class="foot">
+  <span>Prepared for the Ritual Finance team, 4 December 2026.</span>
+  <span>Wireframes are illustrative and use made-up numbers.</span>
+  <span>Not affiliated with MX or Plaid.</span>
+</footer>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+  const NS = 'http://www.w3.org/2000/svg';
+  const money = (n, d = 2) => (n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const whole = n => money(n, 0);
+  const svgEl = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; };
+  const press = (btns, active) => btns.forEach(b => b.setAttribute('aria-pressed', String(b === active)));
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const monthLabel = k => { const d = new Date(2026, 11 + k, 1); return MONTHS[d.getMonth()] + ' ' + d.getFullYear(); };
+
+  /* Theme */
+  const root = document.documentElement, themeBtn = $('#theme');
+  const isDark = () => (root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+  const syncThemeBtn = () => {
+    themeBtn.setAttribute('aria-label', isDark() ? 'Switch to light theme' : 'Switch to dark theme');
+    $('use', themeBtn).setAttribute('href', isDark() ? '#i-sun' : '#i-moon');
+  };
+  try { const saved = localStorage.getItem('mx-review-theme'); if (saved) root.dataset.theme = saved; } catch (e) {}
+  syncThemeBtn();
+  themeBtn.addEventListener('click', () => {
+    root.dataset.theme = isDark() ? 'light' : 'dark';
+    try { localStorage.setItem('mx-review-theme', root.dataset.theme); } catch (e) {}
+    syncThemeBtn();
+  });
+
+  /* Top bar border + current section */
+  const bar = $('#bar');
+  const onScroll = () => bar.classList.toggle('scrolled', scrollY > 8);
+  addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  const toc = $('#toc'), links = $$('a', toc);
+  const edge = () => toc.toggleAttribute('data-l', toc.scrollLeft > 4);
+  toc.addEventListener('scroll', edge, { passive: true });
+  const setCurrent = id => links.forEach(a => {
+    const on = a.getAttribute('href') === '#' + id;
+    a.setAttribute('aria-current', String(on));
+    if (on && (a.offsetLeft < toc.scrollLeft || a.offsetLeft + a.offsetWidth > toc.scrollLeft + toc.clientWidth - 24)) toc.scrollTo({ left: a.offsetLeft - 12, behavior: 'smooth' });
+  });
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(entries => entries.forEach(e => { if (e.isIntersecting) setCurrent(e.target.id); }), { rootMargin: '-35% 0px -60% 0px' });
+    $$('main > section').forEach(s => io.observe(s));
+  }
+
+  /* Tooltip */
+  const tip = $('#tip');
+  document.addEventListener('pointerover', e => {
+    const t = e.target.closest && e.target.closest('[data-tip]');
+    if (!t) return;
+    tip.textContent = t.getAttribute('data-tip'); tip.hidden = false;
+    const r = t.getBoundingClientRect();
+    tip.style.left = (r.left + r.width / 2) + 'px'; tip.style.top = Math.max(8, r.top) + 'px';
+  });
+  document.addEventListener('pointerout', e => { if (e.target.closest && e.target.closest('[data-tip]')) tip.hidden = true; });
+  addEventListener('scroll', () => { tip.hidden = true; }, { passive: true });
+
+  /* Speed meters */
+  const SPEED = ['None', 'Low', 'Medium', 'High'];
+  $$('.speed').forEach(s => {
+    const n = +s.dataset.s;
+    const inTable = !!s.closest('td');
+    s.innerHTML = '<span class="m" aria-hidden="true">' + [1, 2, 3].map(i => '<b class="' + (i <= n ? 'on' : '') + '"></b>').join('') + '</span><span>' + (inTable ? '' : 'Speed-up from MX: ') + (s.dataset.t || SPEED[n]) + '</span>';
+  });
+
+  /* How MX fits */
+  const flow = $('#flow');
+  const flowBtns = $$('[data-flow-btn]', flow);
+  flowBtns.forEach(b => b.addEventListener('click', () => {
+    const v = b.dataset.flowBtn; press(flowBtns, b);
+    $$('.nodes', flow).forEach(ol => {
+      const show = ol.dataset.set === v; ol.hidden = !show;
+      if (show) { ol.classList.remove('enter'); void ol.offsetWidth; ol.classList.add('enter'); }
+    });
+    $('#flow-cap').textContent = v === 'mx' ? 'How bank data would reach our app with MX.' : 'How bank data reaches our app today.';
+  }));
+
+  /* API groups */
+  const CAPS = [
+    ['Users', 5, 'core', 'One MX user for each person in our app.'],
+    ['Members (connections)', 19, 'core', 'One bank connection each: create it by password or OAuth, answer security questions, check its status, refresh its data.'],
+    ['Institutions', 4, 'core', 'Search banks, see what data each supports, the sign-in fields it needs, and its logo.'],
+    ['Accounts', 14, 'core', 'Accounts and balances, month-end balance history, manual accounts, and merging duplicates.'],
+    ['Transactions', 18, 'core', 'Transactions with categories, merchants and recurring labels; edits, splits and manual entries; a clean-up tool for transactions from any source.'],
+    ['Categories', 10, 'useful', '119 standard categories in 21 groups, custom categories, and totals for any date range.'],
+    ['Tags and taggings', 10, 'useful', "People's own labels on transactions."],
+    ['Transaction rules', 5, 'useful', '"Always call this merchant this, and file it here."'],
+    ['Merchants', 3, 'useful', 'Merchant names, logos, websites and locations.'],
+    ['Insights', 11, 'useful', 'MX-written nudges and summaries, with the accounts, merchants and transactions behind each one.'],
+    ['Notifications', 6, 'useful', 'Send email, text or in-app messages through MX. Push only works in MX\'s own app.'],
+    ['Statements', 5, 'useful', 'Monthly statement PDFs.'],
+    ['Rewards', 5, 'useful', 'Points and miles balances per card, and card facts like the annual fee.'],
+    ['Investment holdings', 5, 'useful', 'Holdings with cost basis, gains and vesting. Billed per person.'],
+    ['Budgets', 6, 'depends', 'Monthly budgets by category, which MX can generate from history.'],
+    ['Spending plan', 15, 'depends', 'A monthly plan: income, bills, planned and other spending, what\'s left, and rollover.'],
+    ['Goals', 6, 'depends', 'Saving or payoff goals with a priority order and a projected finish date.'],
+    ['Monthly cash flow profile', 2, 'depends', 'Planned income, expenses and goal savings.'],
+    ['Widgets', 3, 'not', 'MX\'s pre-built screens. Also where the OAuth link to a bank\'s sign-in page comes from.'],
+    ['Microdeposits', 6, 'not', 'Check an account by sending two small test deposits.'],
+    ['Processor tokens', 7, 'not', 'Let a payment company read an account to move money.'],
+    ['ACH returns', 3, 'not', 'Report bank transfers that failed. In beta.'],
+    ['Identity match', 1, 'not', 'Check a person\'s name and address against the bank\'s records.'],
+    ['Data exchange', 14, 'not', 'Share data between MX customers.'],
+    ['Verifiable credentials', 3, 'not', 'Signed digital copies of account data.']
+  ];
+  const REL = { core: 'Core', useful: 'Useful for features', depends: 'Depends on strategy', not: 'Not for us' };
+  const capList = $('#caps'), capFilters = $('#cap-filters');
+  const sumFor = k => CAPS.filter(c => k === 'all' || c[2] === k).reduce((s, c) => s + c[1], 0);
+  ['all', 'core', 'useful', 'depends', 'not'].forEach((k, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'fchip'; b.dataset.k = k; b.setAttribute('aria-pressed', String(i === 0));
+    b.innerHTML = (k === 'all' ? 'All' : REL[k]) + '<span class="c">' + sumFor(k) + '</span>';
+    b.title = sumFor(k) + ' endpoints';
+    capFilters.appendChild(b);
+  });
+  const renderCaps = k => {
+    capList.innerHTML = CAPS.filter(c => k === 'all' || c[2] === k).map(c =>
+      '<li class="cap"><span class="cap-name">' + c[0] + '</span><span class="cap-desc">' + c[3] + '</span><span class="cap-n" title="Endpoints">' + c[1] + '</span><span class="rel rel-' + c[2] + '">' + REL[c[2]] + '</span></li>').join('');
+  };
+  renderCaps('all');
+  capFilters.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; press($$('button', capFilters), b); renderCaps(b.dataset.k); });
+
+  /* Idea filters */
+  const ucFilters = $('#uc-filters');
+  ucFilters.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    press($$('button', ucFilters), b);
+    const f = b.dataset.f;
+    const match = el => f === 'all' || el.dataset.g.split(' ').includes(f);
+    $$('#uc-table tbody tr').forEach(tr => { tr.hidden = !match(tr); });
+    $$('.uc').forEach(a => { a.hidden = !match(a); });
+  });
+
+  /* Chart helpers */
+  const topRounded = (x, y, w, h, r) => { r = Math.min(r, w / 2, h); return 'M' + x + ',' + (y + h) + 'V' + (y + r) + 'Q' + x + ',' + y + ' ' + (x + r) + ',' + y + 'H' + (x + w - r) + 'Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + r) + 'V' + (y + h) + 'Z'; };
+  function bars(svg, o) {
+    const W = 280, H = o.h || 96, padT = 8, padB = 16, padL = 2, padR = o.ref != null ? 62 : 2;
+    svg.innerHTML = ''; svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    const iw = W - padL - padR, ih = H - padT - padB;
+    const max = Math.max.apply(null, o.values.concat(o.ref || 0)) * 1.08;
+    const n = o.values.length, band = iw / n, bw = Math.min(26, band * 0.56);
+    svgEl('line', { x1: padL, x2: W - padR, y1: H - padB, y2: H - padB, class: 'ax' }, svg);
+    o.values.forEach((v, i) => {
+      const h = Math.max(2, v / max * ih), x = padL + band * i + (band - bw) / 2, y = H - padB - h;
+      svgEl('path', { d: topRounded(x, y, bw, h, 4), class: i === o.hi ? 'bar hi' : 'bar' }, svg);
+      svgEl('text', { x: x + bw / 2, y: H - 4, 'text-anchor': 'middle', class: 'lbl' }, svg).textContent = o.labels[i];
+      svgEl('rect', { x: padL + band * i, y: padT, width: band, height: ih, class: 'hit', 'data-tip': o.tips ? o.tips[i] : o.labels[i] + ': ' + (o.fmt || whole)(v) }, svg);
+    });
+    if (o.ref != null) {
+      const y = H - padB - o.ref / max * ih;
+      svgEl('line', { x1: padL, x2: W - padR + 4, y1: y, y2: y, class: 'ref' }, svg);
+      svgEl('text', { x: W - padR + 8, y: y + 3, class: 'lbl' }, svg).textContent = o.refLabel;
+    }
+  }
+  function line(svg, o) {
+    const W = 280, H = o.h || 110, padT = 10, padB = 16, padL = 2, padR = o.padR || 2;
+    svg.innerHTML = ''; svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    const iw = W - padL - padR, ih = H - padT - padB;
+    const xs = o.pts.map(p => p.x), ys = o.pts.map(p => p.y).concat(o.thr != null ? [o.thr] : []);
+    const x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs);
+    const lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys);
+    const y0 = o.zero === false ? lo - (hi - lo) * 0.35 : Math.min(0, lo), y1 = o.zero === false ? hi + (hi - lo) * 0.25 : hi * 1.08;
+    const X = x => padL + (x - x0) / (x1 - x0 || 1) * iw, Y = y => padT + (1 - (y - y0) / (y1 - y0 || 1)) * ih;
+    svgEl('line', { x1: padL, x2: W - padR, y1: H - padB, y2: H - padB, class: 'ax' }, svg);
+    let d = '';
+    o.pts.forEach((p, i) => { if (i === 0) d = 'M' + X(p.x) + ',' + Y(p.y); else d += o.step ? 'H' + X(p.x) + 'V' + Y(p.y) : 'L' + X(p.x) + ',' + Y(p.y); });
+    if (o.thr != null) svgEl('line', { x1: padL, x2: W - padR, y1: Y(o.thr), y2: Y(o.thr), class: 'ref' }, svg);
+    svgEl('path', { d: d, class: 'ln' }, svg);
+    (o.ticks || []).forEach(t => svgEl('text', { x: X(t.x), y: H - 4, 'text-anchor': t.anchor || 'middle', class: 'lbl' }, svg).textContent = t.label);
+    (o.marks || []).forEach(m => {
+      svgEl('circle', { cx: X(m.x), cy: Y(m.y), r: 4.5, class: 'dot' }, svg);
+      svgEl('circle', { cx: X(m.x), cy: Y(m.y), r: 11, class: 'hit', 'data-tip': m.tip }, svg);
+    });
+    if (o.hover) o.pts.forEach((p, i) => {
+      const prev = i ? X(o.pts[i - 1].x) : X(p.x), next = i < o.pts.length - 1 ? X(o.pts[i + 1].x) : X(p.x);
+      const left = i ? (prev + X(p.x)) / 2 : padL, right = i < o.pts.length - 1 ? (X(p.x) + next) / 2 : W - padR;
+      svgEl('rect', { x: left, y: padT, width: Math.max(1, right - left), height: ih, class: 'hit', 'data-tip': p.tip }, svg);
+    });
+  }
+
+  /* Sheets inside phones */
+  const openSheet = screen => { screen.dataset.sheet = 'open'; };
+  const closeSheet = screen => { delete screen.dataset.sheet; };
+  $$('.screen').forEach(sc => sc.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeSheet(sc); }));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.screen[data-sheet="open"]').forEach(closeSheet); });
+
+  const mocks = {};
+
+  mocks.recap = ph => {
+    const sc = $('.screen', ph), btns = $$('[data-voice-btn]', ph);
+    btns.forEach(b => b.addEventListener('click', () => { sc.dataset.voice = b.dataset.voiceBtn; press(btns, b); }));
+    $$('.ins-head', ph).forEach(h => h.addEventListener('click', () => {
+      const open = h.getAttribute('aria-expanded') !== 'true';
+      h.setAttribute('aria-expanded', String(open));
+      $('.ins-more', h.parentElement).hidden = !open;
+    }));
+    bars($('[data-chart="recap"]', ph), { values: [1980, 2050, 2060, 2340], labels: ['Aug', 'Sep', 'Oct', 'Nov'], hi: 3, ref: 2030, refLabel: 'Usual $2,030' });
+    bars($('[data-chart="elec"]', ph), { values: [92, 98, 101, 94, 96, 118], labels: ['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'], hi: 5, ref: 96.2, refLabel: 'Average $96', h: 88 });
+  };
+
+  mocks.cover = ph => {
+    const CASH = 3240;
+    const items = [
+      { day: 8, name: 'Phone bill', meta: 'Tue, Dec 8', amt: 68 },
+      { day: 9, name: 'Card ••42', meta: 'Due Wed, Dec 9', st: 1184.20, min: 35, pick: 'st' },
+      { day: 10, name: 'Streaming', meta: 'Thu, Dec 10', amt: 15.49 },
+      { day: 11, name: 'Gym', meta: 'Fri, Dec 11', amt: 40 },
+      { day: 12, name: 'Card ••07', meta: 'Due Sat, Dec 12', st: 412.80, min: 25, pick: 'st' },
+      { day: 13, name: 'Electric', meta: 'About Sun, Dec 13', amt: 105 }
+    ];
+    const list = $('[data-list="cover"]', ph);
+    list.innerHTML = items.map((it, i) => it.st == null
+      ? '<div class="wf-row"><span class="wf-logo"></span><span><span class="wf-nm">' + it.name + '</span><br><span class="wf-meta">' + it.meta + '</span></span><span class="wf-amt">' + money(-it.amt) + '</span></div>'
+      : '<div class="wf-row" style="grid-template-columns:auto minmax(0,1fr) auto"><span class="card-chip" style="width:30px;height:21px"></span><span><span class="wf-nm">' + it.name + '</span><br><span class="wf-meta">' + it.meta + '</span><div class="wf-seg sm" role="group" aria-label="' + it.name + ' payment" style="margin-top:6px;width:max-content"><button type="button" data-i="' + i + '" data-p="st" aria-pressed="true">Statement</button><button type="button" data-i="' + i + '" data-p="min" aria-pressed="false">Minimum</button></div></span><span class="wf-amt" data-amt="' + i + '"></span></div>').join('');
+    const amountOf = it => it.st == null ? it.amt : (it.pick === 'st' ? it.st : it.min);
+    const render = () => {
+      let bal = CASH; const pts = [{ x: 4, y: bal, tip: 'Today: ' + money(bal) }], marks = [];
+      items.forEach((it, i) => {
+        const a = amountOf(it); bal -= a;
+        pts.push({ x: it.day, y: bal, tip: it.meta.replace(/^(Due |About )/, '') + ': ' + it.name + ' ' + money(-a) + ', leaves ' + money(bal) });
+        marks.push({ x: it.day, y: bal, tip: it.name + ' ' + money(-a) + ', leaves ' + money(bal) });
+        const amtEl = $('[data-amt="' + i + '"]', ph); if (amtEl) amtEl.textContent = money(-a);
+      });
+      pts.push({ x: 18, y: bal, tip: 'Payday, Dec 18: ' + money(bal) + ' left before it lands' });
+      $('[data-out="left"]', ph).textContent = money(bal);
+      line($('[data-chart="cover"]', ph), { pts: pts, step: true, marks: marks, ticks: [{ x: 4, label: 'Today', anchor: 'start' }, { x: 11, label: 'Dec 11' }, { x: 18, label: 'Payday', anchor: 'end' }], h: 104 });
+    };
+    list.addEventListener('click', e => {
+      const b = e.target.closest('button[data-p]'); if (!b) return;
+      const it = items[+b.dataset.i]; it.pick = b.dataset.p;
+      press($$('button', b.parentElement), b); render();
+    });
+    render();
+  };
+
+  mocks.cards = ph => {
+    const sc = $('.screen', ph), btns = $$('[data-src-btn]', ph);
+    btns.forEach(b => b.addEventListener('click', () => { sc.dataset.src = b.dataset.srcBtn; press(btns, b); }));
+  };
+
+  mocks.bills = ph => {
+    const sc = $('.screen', ph);
+    const DATA = {
+      bills: { sum: '5 bills · about $2,035 a month', rows: [
+        ['Rent', 'Monthly · Jan 1', 1650, [1650, 1650, 1650, 1650, 1650, 1650]],
+        ['Car insurance', 'Monthly · Dec 20', 142, [142, 142, 142, 142, 142, 142]],
+        ['Electric', 'Monthly · about Dec 13', 105, [92, 98, 101, 94, 96, 118], 'Changes month to month'],
+        ['Internet', 'Monthly · Dec 18', 70, [70, 70, 70, 70, 70, 70]],
+        ['Phone', 'Monthly · Dec 8', 68, [68, 68, 68, 68, 68, 68]]
+      ] },
+      subs: { sum: '4 subscriptions · $70.47 a month', rows: [
+        ['Gym', 'Monthly · Dec 11', 40, [40, 40, 40, 40, 40, 40]],
+        ['Streaming service', 'Monthly · Dec 10', 15.49, [0, 0, 0, 0, 0, 15.49], 'New since Nov 3'],
+        ['Music', 'Monthly · Dec 22', 11.99, [10.99, 10.99, 10.99, 10.99, 10.99, 11.99], 'Up $1.00 in November'],
+        ['Cloud storage', 'Monthly · Dec 27', 2.99, [2.99, 2.99, 2.99, 2.99, 2.99, 2.99]]
+      ] },
+      income: { sum: 'About $5,225 a month', rows: [
+        ['Paycheck', 'Every other week · Dec 18', 2410, [4820, 4820, 7230, 4820, 4820, 4820], 'Three paychecks landed in August'],
+        ['Savings interest', 'Monthly · Dec 31', 3.12, [2.88, 2.95, 3.01, 3.04, 3.09, 3.12]]
+      ] }
+    };
+    const list = $('[data-list="bills"]', ph), btns = $$('[data-kind]', ph);
+    let kind = 'bills';
+    const render = () => {
+      const d = DATA[kind];
+      $('[data-out="sum"]', ph).textContent = d.sum;
+      list.innerHTML = d.rows.map((r, i) => '<button type="button" class="wf-row" data-r="' + i + '"><span class="wf-logo"></span><span><span class="wf-nm">' + r[0] + '</span><br><span class="wf-meta">' + r[1] + '</span>' + (r[4] && r[4] !== 'Changes month to month' ? '<br><span class="wf-pill ink" style="margin-top:4px">' + r[4] + '</span>' : '') + '</span><span class="wf-amt">' + (kind === 'income' ? money(r[2]) : money(-r[2])) + '</span></button>').join('');
+    };
+    btns.forEach(b => b.addEventListener('click', () => { kind = b.dataset.kind; press(btns, b); render(); }));
+    list.addEventListener('click', e => {
+      const b = e.target.closest('[data-r]'); if (!b) return;
+      const r = DATA[kind].rows[+b.dataset.r];
+      $('[data-out="sheet-name"]', ph).textContent = r[0];
+      $('[data-out="sheet-meta"]', ph).textContent = r[1];
+      const labels = ['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'];
+      bars($('[data-chart="bill-history"]', ph), { values: r[3].map(v => Math.max(v, 0.0001)), labels: labels, hi: 5, fmt: v => v < 0.01 ? 'none' : money(v), tips: r[3].map((v, i) => labels[i] + ': ' + (v ? money(v) : 'no charge')), h: 100 });
+      $('[data-out="sheet-hint"]', ph).textContent = (r[4] ? r[4] + '. ' : '') + 'Detected from past charges; the next one is predicted.';
+      openSheet(sc);
+    });
+    render();
+  };
+
+  mocks.clean = ph => {
+    const sc = $('.screen', ph), btns = $$('[data-clean-btn]', ph);
+    btns.forEach(b => b.addEventListener('click', () => { sc.dataset.clean = b.dataset.cleanBtn; press(btns, b); }));
+  };
+
+  mocks.fix = ph => {
+    const sc = $('.screen', ph), sw = $('[data-rule]', ph);
+    $('[data-open]', ph).addEventListener('click', () => openSheet(sc));
+    sw.addEventListener('click', () => sw.setAttribute('aria-checked', String(sw.getAttribute('aria-checked') !== 'true')));
+    $('[data-save]', ph).addEventListener('click', () => {
+      const cat = $('input[name="fixcat"]:checked', ph).value, rule = sw.getAttribute('aria-checked') === 'true';
+      $('[data-out="cat"]', ph).textContent = cat;
+      $('[data-out="past"]', ph).textContent = rule ? cat : 'Restaurants';
+      $('[data-out="done-text"]', ph).textContent = rule ? 'Rule saved: Corner Coffee is now ' + cat + '. 14 earlier charges updated, and future ones will follow.' : 'Changed this charge only. Earlier ones stay as they were.';
+      $('[data-out="done"]', ph).hidden = false; $('[data-reset]', ph).hidden = false;
+      closeSheet(sc);
+    });
+    $('[data-reset]', ph).addEventListener('click', e => {
+      $('[data-out="cat"]', ph).textContent = 'Restaurants'; $('[data-out="past"]', ph).textContent = 'Restaurants';
+      $('[data-out="done"]', ph).hidden = true; e.currentTarget.hidden = true;
+    });
+  };
+
+  mocks.alerts = ph => {
+    const BAL = [640, 2998, 2924, 2825, 1753, 1705, 1602, 1207, 1053, 932, 845, 781, 601, 487, 391, 2746, 2613, 2535, 2474, 2269, 2177, 2029, 1973, 1892, 1845, 1779, 101, 58, 33, 2443];
+    const dayLabel = i => { const d = new Date(2026, 10, 5 + i); return MONTHS[d.getMonth()] + ' ' + d.getDate(); };
+    const range = $('#thr-range', ph);
+    const render = () => {
+      const thr = +range.value, marks = [];
+      for (let i = 1; i < BAL.length; i++) if (BAL[i] < thr && BAL[i - 1] >= thr) marks.push({ x: i, y: BAL[i], tip: dayLabel(i) + ': dropped to ' + whole(BAL[i]) });
+      $('[data-out="thr"]', ph).textContent = whole(thr);
+      line($('[data-chart="alerts"]', ph), { pts: BAL.map((v, i) => ({ x: i, y: v, tip: dayLabel(i) + ': ' + whole(v) })), thr: thr, marks: marks, hover: true, ticks: [{ x: 0, label: 'Nov 5', anchor: 'start' }, { x: 15, label: 'Nov 20' }, { x: 29, label: 'Today', anchor: 'end' }], h: 112 });
+      const n = marks.length;
+      $('[data-out="alert-count"]', ph).textContent = n === 0 ? 'No alerts in the last 30 days at this level.' : 'Would have alerted you ' + (n === 1 ? 'once' : n + ' times') + ' in the last 30 days.';
+    };
+    range.addEventListener('input', render); render();
+  };
+
+  mocks.plan = ph => {
+    const INCOME = 4820, BILLS = 2105.47, OTHER = 214;
+    const cats = [
+      { name: 'Groceries', spent: 412, plan: 600, sug: 640 },
+      { name: 'Dining', spent: 198, plan: 250, sug: 280 },
+      { name: 'Transport', spent: 96, plan: 180, sug: 150 }
+    ];
+    let roll = false;
+    const list = $('[data-list="plan"]', ph);
+    const render = () => {
+      const planned = cats.reduce((s, c) => s + c.plan, 0);
+      list.innerHTML = cats.map((c, i) => {
+        const avail = c.plan + (roll && c.name === 'Dining' ? 46 : 0);
+        const pct = Math.min(100, c.spent / avail * 100);
+        return '<div class="wf-row" style="grid-template-columns:minmax(0,1fr) auto"><span style="display:grid;gap:5px"><span class="wf-line"><span class="wf-nm" style="white-space:nowrap">' + c.name + '</span><span class="wf-meta" style="white-space:nowrap">' + whole(c.spent) + ' of ' + whole(avail) + '</span></span><span class="wf-prog"><span style="width:' + pct + '%"></span></span>' + (roll && c.name === 'Dining' ? '<span class="wf-meta">Includes $46 rolled over</span>' : '') + '</span><span style="display:flex;gap:4px;align-items:center"><button type="button" class="wf-step" data-i="' + i + '" data-d="-10" aria-label="Lower ' + c.name + ' by $10"><svg class="ico"><use href="#i-minus"/></svg></button><button type="button" class="wf-step" data-i="' + i + '" data-d="10" aria-label="Raise ' + c.name + ' by $10"><svg class="ico"><use href="#i-plus"/></svg></button></span></div>';
+      }).join('');
+      $('[data-out="planned"]', ph).textContent = money(-planned, 0);
+      $('[data-out="left"]', ph).textContent = whole(INCOME - BILLS - planned - OTHER);
+    };
+    list.addEventListener('click', e => {
+      const b = e.target.closest('[data-d]'); if (!b) return;
+      const c = cats[+b.dataset.i]; c.plan = Math.max(0, c.plan + +b.dataset.d); render();
+    });
+    $('[data-suggest]', ph).addEventListener('click', () => { cats.forEach(c => { c.plan = c.sug; }); render(); });
+    const rsw = $('[data-roll]', ph);
+    rsw.addEventListener('click', () => { roll = !roll; rsw.setAttribute('aria-checked', String(roll)); render(); });
+    render();
+  };
+
+  mocks.goals = ph => {
+    const sc = $('.screen', ph), tabs = $$('[data-tab-btn]', ph);
+    tabs.forEach(b => b.addEventListener('click', () => {
+      press(tabs, b);
+      $$('[data-panel]', ph).forEach(p => { p.hidden = p.dataset.panel !== b.dataset.tabBtn; });
+    }));
+    const save = $('#save-range', ph);
+    const renderSave = () => {
+      const m = +save.value, months = Math.ceil(3200 / m);
+      $('[data-out="save-amt"]', ph).textContent = whole(m);
+      $('[data-out="save-date"]', ph).textContent = monthLabel(months) + ' (' + months + (months === 1 ? ' month)' : ' months)');
+    };
+    save.addEventListener('input', renderSave); renderSave();
+    const CARDS = [
+      { name: 'Store card', bal: 260, apr: 29.99, min: 20 },
+      { name: 'Card ••07', bal: 530.10, apr: 19.49, min: 25 },
+      { name: 'Card ••42', bal: 1402.55, apr: 24.99, min: 35 }
+    ];
+    let order = 'avalanche';
+    const pay = $('#pay-range', ph), orderBtns = $$('[data-order]', ph);
+    const simulate = budget => {
+      const cs = CARDS.map(c => Object.assign({}, c, { left: c.bal, paid: null, interest: 0 }));
+      const target = order === 'avalanche' ? cs.slice().sort((a, b) => b.apr - a.apr) : cs.slice().sort((a, b) => a.bal - b.bal);
+      let m = 0;
+      while (cs.some(c => c.left > 0.005) && m < 240) {
+        m++;
+        cs.forEach(c => { if (c.left > 0) { const i = c.left * c.apr / 1200; c.left += i; c.interest += i; } });
+        let pool = budget;
+        cs.forEach(c => { if (c.left > 0) { const p = Math.min(c.min, c.left, pool); c.left -= p; pool -= p; } });
+        for (const c of target) { if (pool <= 0) break; if (c.left > 0) { const p = Math.min(pool, c.left); c.left -= p; pool -= p; } }
+        cs.forEach(c => { if (c.left <= 0.005 && c.paid === null) { c.left = 0; c.paid = m; } });
+      }
+      return { target: target, interest: cs.reduce((s, c) => s + c.interest, 0) };
+    };
+    const renderPay = () => {
+      const budget = +pay.value, r = simulate(budget);
+      $('[data-out="pay-amt"]', ph).textContent = whole(budget);
+      $('[data-out="pay-int"]', ph).textContent = money(r.interest);
+      $('[data-list="payoff"]', ph).innerHTML = r.target.map((c, i) => '<div class="wf-row"><span class="wf-pill' + (i === 0 ? ' ink' : '') + '">' + (i + 1) + '</span><span><span class="wf-nm">' + c.name + '</span><br><span class="wf-meta">' + money(c.bal) + ' at ' + c.apr + '%</span></span><span class="wf-meta" style="text-align:right">Paid off<br><b style="color:var(--wf-ink)">' + (c.paid ? monthLabel(c.paid) : 'Later') + '</b></span></div>').join('');
+    };
+    orderBtns.forEach(b => b.addEventListener('click', () => { order = b.dataset.order; press(orderBtns, b); renderPay(); }));
+    pay.addEventListener('input', renderPay); renderPay();
+  };
+
+  mocks.worth = ph => {
+    const BASE = [30200, 30900, 31400, 31100, 32300, 32800], CAR = [14900, 14800, 14700, 14600, 14500, 14400];
+    const labels = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], sw = $('[data-car]', ph);
+    let car = false;
+    const render = () => {
+      const vals = BASE.map((v, i) => v + (car ? CAR[i] : 0));
+      $('[data-out="nw"]', ph).textContent = whole(vals[5]);
+      $('[data-car-row]', ph).hidden = !car;
+      line($('[data-chart="worth"]', ph), { pts: vals.map((v, i) => ({ x: i, y: v, tip: labels[i] + ': ' + whole(v) })), zero: false, hover: true, marks: [{ x: 5, y: vals[5], tip: 'Dec: ' + whole(vals[5]) }], ticks: labels.map((l, i) => ({ x: i, label: l, anchor: i === 0 ? 'start' : i === 5 ? 'end' : 'middle' })), h: 100 });
+    };
+    sw.addEventListener('click', () => { car = !car; sw.setAttribute('aria-checked', String(car)); render(); });
+    render();
+  };
+
+  mocks.rewards = ph => {
+    const sc = $('.screen', ph);
+    const R = [
+      { name: 'Card ••42', bal: '48,250 points', facts: [['Rewards', 'Travel'], ['Annual fee', '$95'], ['Intro rate', 'None'], ['Points as of', 'Dec 3']] },
+      { name: 'Card ••07', bal: '12,880 miles', facts: [['Rewards', 'Airline miles'], ['Annual fee', '$0'], ['Intro rate', '0% on purchases until Mar 2027'], ['Miles as of', 'Dec 3']] },
+      { name: 'Store card', bal: '$64.20 cash back', facts: [['Rewards', 'Cash back'], ['Annual fee', '$0'], ['Intro rate', 'None'], ['Balance as of', 'Dec 3']] }
+    ];
+    const list = $('[data-list="rewards"]', ph);
+    list.innerHTML = R.map((r, i) => '<button type="button" class="wf-row" data-r="' + i + '"><span class="card-chip" style="width:34px;height:23px"></span><span><span class="wf-nm">' + r.name + '</span><br><span class="wf-meta">' + r.facts[0][1] + '</span></span><span class="wf-amt">' + r.bal + '</span></button>').join('');
+    list.addEventListener('click', e => {
+      const b = e.target.closest('[data-r]'); if (!b) return;
+      const r = R[+b.dataset.r];
+      $('[data-out="rw-name"]', ph).textContent = r.name;
+      $('[data-out="rw-bal"]', ph).textContent = r.bal;
+      $('[data-out="rw-facts"]', ph).innerHTML = r.facts.map(f => '<div><span class="k">' + f[0] + '</span><span class="val">' + f[1] + '</span></div>').join('');
+      openSheet(sc);
+    });
+  };
+
+  mocks.connect = ph => {
+    let step = 0, bank = null, type = null;
+    const steps = $$('.steps i', ph), back = $('[data-back]', ph);
+    const show = n => {
+      step = n;
+      $$('[data-step]', ph).forEach(p => { p.hidden = +p.dataset.step !== n; });
+      steps.forEach((s, i) => s.classList.toggle('on', i <= n));
+      back.hidden = n === 0 || n === 4;
+      if (bank) {
+        $('[data-out="bank-title"]', ph).textContent = bank;
+        $('[data-out="bank-sub"]', ph).textContent = type === 'oauth' ? 'Signs in with OAuth' : 'Signs in with a password';
+        $('[data-out="bank-connecting"]', ph).textContent = 'Fetching accounts from ' + bank;
+        $$('[data-signin]', ph).forEach(p => { p.hidden = p.dataset.signin !== type; });
+      }
+    };
+    ph.addEventListener('click', e => {
+      const t = e.target;
+      const b = t.closest('[data-bank]');
+      if (b) { bank = b.dataset.bank; type = b.dataset.type; show(1); return; }
+      if (t.closest('[data-next]')) { show(Math.min(4, step + 1)); return; }
+      if (t.closest('[data-back]')) { show(Math.max(0, step - 1)); return; }
+      if (t.closest('[data-restart]')) { bank = null; show(0); }
+    });
+    show(0);
+  };
+
+  $$('[data-mock]').forEach(ph => { const f = mocks[ph.dataset.mock]; if (f) f(ph); });
+
+  /* Insights explorer: name, group, flags (n notification, i beside a transaction, c needs our action, p our pick) */
+  const INS = [
+    ['Account Discoverability Change', 'Spend', ''], ['American Federal Bank Holidays', 'Plan', ''], ['American Upcoming Tax Deadline Alert', 'Plan', ''],
+    ['Bill Amount Not Standard', 'Spend', 'nip'], ['Canadian Federal Bank Holidays', 'Plan', ''], ['Canadian Upcoming Tax Deadline Alert', 'Plan', ''],
+    ['Cash Back', 'Spend', ''], ['Category Budget', 'Spend', ''], ['Category Spending V2', 'Spend', 'n'], ['Celebrate Credit Card Payoff', 'Borrow', 'p'],
+    ['Charge Dispute Refund', 'Spend', ''], ['Check Deposit', 'Spend', ''], ['Cost of Living To Income', 'Spend', ''], ['Credit Card Close To Limit', 'Spend', 'n'],
+    ['Credit Utilization', 'Borrow', ''], ['Debt Payment Reminder V3', 'Borrow', 'n'], ['Debt Payoff Strategies', 'Borrow', ''], ['Deposit 529', 'Save', ''],
+    ['Designate Emergency Savings Account', 'Save', 'c'], ['Discovered Accounts', 'Spend', 'ni'], ['Duplicate Payment V2', 'Spend', 'nip'],
+    ['Emergency Fund Withdrawal', 'Save', 'c'], ['Emergency Savings Milestone Reached', 'Save', ''], ['Fee Detected', 'Spend', 'nip'],
+    ['Government Deposit', 'Spend', ''], ['Green Gas Purchases Summary', 'Spend', ''], ['Green Statement Fee', 'Spend', ''], ['HSA Deposit', 'Save', ''],
+    ['HSA Withdrawal', 'Save', ''], ['Introduce Insights', 'Plan', ''], ['Large Deposit', 'Spend', 'n'], ['Large Transaction', 'Spend', 'ni'],
+    ['Low Account Balance', 'Spend', 'nc'], ['Merchant Budget', 'Spend', ''], ['Merchant Credit Received', 'Spend', ''], ['Microdeposits', 'Spend', ''],
+    ['Missing Interest Rate', 'Borrow', ''], ['Monthly Credit Card Interest Summary', 'Borrow', 'p'], ['Monthly Debt To Income Comparison V2', 'Borrow', ''],
+    ['Monthly Deposit Summary V2', 'Spend', ''], ['Monthly Emergency Fund Review', 'Save', 'c'], ['Monthly Emergency Savings Reminder', 'Save', ''],
+    ['Monthly Non-Essential Category Summary V2', 'Spend', ''], ['Monthly Obligations Status', 'Spend', 'cp'], ['Monthly Savings To Income Comparison', 'Save', ''],
+    ['Monthly Spend Comparison V2', 'Spend', 'np'], ['Monthly Spend To Income Comparison V2', 'Spend', 'n'], ['Monthly Subscription Aggregate V2', 'Spend', 'np'],
+    ['Monthly Top Merchant Spending V3', 'Spend', 'n'], ['Monthly Top Transacted Merchant', 'Spend', ''], ['New Merchant', 'Spend', ''], ['Payroll Advance', 'Borrow', ''],
+    ['Payroll Deposit', 'Spend', 'p'], ['Peer-To-Peer Categorization', 'Spend', ''], ['Quarterly Summary', 'Spend', ''], ['Replenish Savings', 'Save', 'c'],
+    ['Save An Extra $100', 'Save', 'nc'], ['Save Enough To Live On', 'Save', ''], ['Savings Account Balances Summary', 'Save', ''], ['Savings Account Deposit', 'Save', 'c'],
+    ['Savings Milestone Emergency Fund', 'Save', 'c'], ['Savings Opportunity V2', 'Save', 'nc'], ['Set Up Direct Deposit', 'Spend', 'nc'],
+    ['Spending Plan Category Spending', 'Spend', ''], ['Spending Plan Created', 'Plan', 'c'], ['Spending Plan Talk With Someone', 'Plan', ''],
+    ['Subscription Detected', 'Spend', ''], ['Subscription Price Increase', 'Spend', 'ip'], ['Switch Direct Deposit', 'Spend', 'nic'], ['Transparent Overdraft', 'Spend', 'c'],
+    ['Uncategorized Transactions V2', 'Spend', 'n'], ['Unexpected Subscription Payment', 'Spend', 'p'], ['Unified Deposit', 'Spend', 'n'],
+    ['Unified Deposit Emergency Fund', 'Save', 'c'], ['Upcoming Bill', 'Spend', 'np'], ['Upcoming Subscription', 'Spend', ''], ['User Feedback', 'Plan', ''],
+    ['Weekend Spending Summary V2', 'Spend', 'n'], ['Weekly New Merchants V2', 'Spend', 'n'], ['Weekly No Spend Days', 'Spend', 'c'],
+    ['Weekly Small Purchases Summary', 'Spend', ''], ['Weekly Spending Plan Summary', 'Spend', ''], ['Withdrawal 529', 'Save', '']
+  ];
+  const ixList = $('#ix-list'), ixQ = $('#ix-q'), ixGroups = $('#ix-groups'), ixFlags = $('#ix-flags');
+  const GROUPS = ['All', 'Spend', 'Save', 'Borrow', 'Plan'];
+  let ixGroup = 'All';
+  GROUPS.forEach((g, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'fchip'; b.dataset.g = g; b.setAttribute('aria-pressed', String(i === 0));
+    b.innerHTML = g + '<span class="c">' + INS.filter(r => g === 'All' || r[1] === g).length + '</span>';
+    ixGroups.appendChild(b);
+  });
+  const FLAGICON = { n: ['i-bell', 'Can send a notification'], i: ['i-rows', 'Shows beside a transaction'], c: ['i-cursor', 'Needs an action we\'d support'] };
+  const renderIx = () => {
+    const q = ixQ.value.trim().toLowerCase();
+    const need = $$('button[aria-pressed="true"]', ixFlags).map(b => b.dataset.flag);
+    const rows = INS.filter(r => (ixGroup === 'All' || r[1] === ixGroup) && (!q || r[0].toLowerCase().includes(q)) && need.every(f => r[2].includes(f)));
+    $('#ix-count').textContent = 'Showing ' + rows.length + ' of ' + INS.length;
+    ixList.innerHTML = rows.length ? rows.map(r => '<li class="ix-item"><span class="ix-name">' + r[0].replace('$', '&#36;') + (r[2].includes('p') ? '<span class="pick">Worth adapting</span>' : '') + '</span><span class="ix-flags">' + ['n', 'i', 'c'].filter(f => r[2].includes(f)).map(f => '<svg class="ico" role="img" aria-label="' + FLAGICON[f][1] + '"><title>' + FLAGICON[f][1] + '</title><use href="#' + FLAGICON[f][0] + '"/></svg>').join('') + '</span><span class="ix-g">' + r[1] + '</span></li>').join('') : '<li class="ix-empty">No insights match. Try a different search or fewer filters.</li>';
+  };
+  ixGroups.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ixGroup = b.dataset.g; press($$('button', ixGroups), b); renderIx(); });
+  ixFlags.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); renderIx(); });
+  ixQ.addEventListener('input', renderIx);
+  renderIx();
+})();
+</script>
+</body>
+</html>
